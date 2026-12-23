@@ -22,6 +22,8 @@ await pool.query('SELECT sid FROM session LIMIT 0')
 const PgStore = connectPgSimple(session)
 const store = new PgStore({
   pool,
+  // Sessions have a fixed lifetime, so reads never need to extend the stored expiry.
+  disableTouch: true,
   errorLog: () => console.error(JSON.stringify({ event: 'session_store_error' })),
 })
 const provider = await createIdentityProvider(config)

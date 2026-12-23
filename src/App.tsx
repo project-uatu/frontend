@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { z } from 'zod'
 import {
@@ -20,8 +20,10 @@ import { initials } from './identity'
 import { EmptyState, Skeleton } from './Feedback'
 import './App.css'
 
-const HistoryChart = lazy(() => import('./HistoryChart'))
-const ProjectChart = lazy(() => import('./ProjectChart'))
+const loadHistoryChart = () => import('./HistoryChart')
+const loadProjectChart = () => import('./ProjectChart')
+const HistoryChart = lazy(loadHistoryChart)
+const ProjectChart = lazy(loadProjectChart)
 
 function readableDate(value: string, time = false) {
   return new Intl.DateTimeFormat('en', {
@@ -158,6 +160,7 @@ function ProfileData({ id }: { id: string }) {
   const range = new URLSearchParams({ from, to }).toString()
   const counts = useResource(`${base}/counts?${range}`, countsSchema)
   const coverage = useResource(`${base}/coverage?${range}`, coverageSchema)
+  const sourceLabels = useMemo(() => forgeLabels(coverage.result.status === 'ready' ? coverage.result.data.data : []), [coverage.result])
   const coverageDialog = useRef<HTMLDialogElement>(null)
   const coverageStatus = coverage.result.status === 'ready'
     ? coverage.result.data.data.length === 0 ? 'No coverage recorded'
@@ -200,7 +203,7 @@ function ProfileData({ id }: { id: string }) {
       <Result {...counts} loading={<Skeleton variant="chart" label="Loading contribution history..." />}>{data => (
         <ChartBoundary>
           <Suspense fallback={<Skeleton variant="chart" label="Loading chart..." />}>
-            <HistoryChart counts={data.data} from={from} to={to} metric={metric} sourceLabels={forgeLabels(coverage.result.status === 'ready' ? coverage.result.data.data : [])} />
+            <HistoryChart counts={data.data} from={from} to={to} metric={metric} sourceLabels={sourceLabels} />
           </Suspense>
         </ChartBoundary>
       )}</Result>
@@ -212,6 +215,10 @@ function ProfileData({ id }: { id: string }) {
 
 function Person({ id }: { id: string }) {
   const profile = useResource(`/api/persons/${id}`, personSchema)
+  useEffect(() => {
+    // Start chart downloads alongside the data. ChartBoundary reports failures when a chart renders.
+    void Promise.allSettled([loadHistoryChart(), loadProjectChart()])
+  }, [])
   return <>
     <section className="panel profile-header">
       <div className="profile-back"><a className="back-link" href="/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m12 5-7 7 7 7M5 12h14" /></svg>Back to employees</a></div>

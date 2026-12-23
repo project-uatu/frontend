@@ -23,7 +23,7 @@ it('loads all roster and project pages and groups shared projects with contribut
     { project: 'other/project', count: 2, contributors: [alex] },
   ])
   expect(requests).toContain('/api/persons?limit=100&cursor=roster+next')
-  expect(requests).toContain(`/api/persons/${alex.id}/projects?limit=100&cursor=projects+next`)
+  expect(requests).toContain(`/api/persons/${alex.id}/projects?limit=500&cursor=projects+next`)
   expect(requests.every(url => !url.includes('from=') && !url.includes('to='))).toBe(true)
 })
 

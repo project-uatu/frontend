@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { z } from 'zod'
-import { get, peopleSchema, personSchema, projectsSchema } from './api'
-import { allPages } from './projectDirectory'
+import { get, peopleSchema, personSchema } from './api'
+import { allProjects } from './projectDirectory'
 import { readableLabel } from './labels'
 import { initials } from './identity'
 import type { Resource } from './useResource'
@@ -20,7 +20,7 @@ export default function EmployeeTable({ people }: { people: Person[] }) {
           try {
             const [profile, projects] = await Promise.all([
               get(`/api/persons/${person.id}`, personSchema, controller.signal),
-              allPages(`/api/persons/${person.id}/projects`, projectsSchema, controller.signal),
+              allProjects(person.id, controller.signal),
             ])
             if (!controller.signal.aborted) setInsights(current => ({ ...current, [person.id]: {
               status: 'ready', data: { sources: profile.data.sources, projects: new Set(projects.map(project => project.project)).size },

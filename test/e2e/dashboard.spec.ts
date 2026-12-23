@@ -304,3 +304,30 @@ test('unauthenticated routes and missing assets never fall through to the SPA', 
   expect(profile.status()).toBe(200)
   expect(await profile.text()).not.toContain('fixture-backend-key')
 })
+
+test('recovers from a missing chart chunk with a single reload', async ({ page }) => {
+  await login(page)
+  let missing = true
+  let loads = 0
+  await page.route('**/assets/HistoryChart-*.js', route => {
+    if (!missing) return route.continue()
+    missing = false
+    return route.fulfill({ status: 404, body: '' })
+  })
+  page.on('load', () => { loads++ })
+  await page.getByRole('link', { name: 'Alex Rivera' }).click()
+  await expect(page.getByRole('heading', { name: 'Daily contribution heatmap' })).toBeVisible()
+  expect(missing).toBe(false)
+  expect(loads).toBe(2)
+})
+
+test('offers a manual reload when a chart chunk stays missing', async ({ page }) => {
+  await login(page)
+  let requests = 0
+  await page.route('**/assets/HistoryChart-*.js', route => { requests++; return route.fulfill({ status: 404, body: '' }) })
+  await page.getByRole('link', { name: 'Alex Rivera' }).click()
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+  expect(requests).toBeLessThanOrEqual(4)
+})

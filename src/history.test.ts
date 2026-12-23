@@ -54,6 +54,14 @@ describe('contribution history', () => {
       '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'commits')
     expect(result.series.map(series => series.values)).toEqual([[10], [3]])
   })
+  it('uses the latest observation for a day regardless of input order or other metrics', () => {
+    const newer = { ...observation, value: 3, observed_at: '2026-01-03T00:00:00Z' }
+    const other = { ...observation, metric: 'issues', value: 99, observed_at: '2026-01-04T00:00:00Z' }
+    for (const counts of [[observation, newer, other], [other, newer, observation]]) {
+      const result = dailySeries(counts, '2026-01-01T00:00:00Z', '2026-01-03T00:00:00Z', 'commits')
+      expect(result.series.map(series => series.values)).toEqual([[3, null]])
+    }
+  })
   it('converts inclusive date inputs to an exclusive UTC end', () => {
     expect(dateRange('2026-01-01', '2026-01-01')).toEqual({
       from: '2026-01-01T00:00:00.000Z', to: '2026-01-02T00:00:00.000Z',
