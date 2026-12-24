@@ -319,6 +319,17 @@ one trusted proxy overwrites forwarded headers and direct BFF access is blocked.
 Forward the public host and scheme and support WebSockets in development.
 Otherwise leave it false. Secure cookies require the browser to use HTTPS.
 
+`yarn build` writes Brotli and gzip copies of the hashed files in `dist/assets`.
+The BFF serves the copy the browser supports and marks assets as immutable for a
+year; `index.html` is always revalidated. A proxy in front does not need to
+compress or cache assets, but must preserve `Accept-Encoding`, `Vary` and
+`Cache-Control`.
+
+During a rolling update, a page from one release can request files that a replica
+on the other release does not have. The browser reloads once if a chart file is
+missing. The app cannot recover if its main script is missing, so consider
+session affinity at the ingress when running several replicas.
+
 `/healthz` is liveness; `/readyz` checks the session table. OIDC discovery and
 the session database are required at startup. Backend contribution failures
 are surfaced per request, not hidden by the readiness probe. SIGINT/SIGTERM

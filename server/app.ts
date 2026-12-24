@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { existsSync, readdirSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import express from 'express'
 import type { ErrorRequestHandler, RequestHandler } from 'express'
@@ -142,6 +143,20 @@ export function createApp(config: Config, store: session.Store, provider: Identi
 
 export function serveWeb(app: express.Express, directory: string) {
   const root = resolve(directory)
+  const assets = resolve(root, 'assets')
+  const files = new Set(existsSync(assets) ? readdirSync(assets) : [])
+  app.use('/assets', (req, res, next) => {
+    const name = req.path.slice(1)
+    const variants = [['br', '.br'], ['gzip', '.gz']].filter(([, extension]) => files.has(name + extension))
+    if (variants.length) res.vary('Accept-Encoding')
+    const match = variants.find(([encoding]) => req.acceptsEncodings(encoding))
+    if (match) {
+      res.type(extname(name))
+      res.setHeader('Content-Encoding', match[0])
+      req.url = `/${name}${match[1]}`
+    }
+    next()
+  }, express.static(assets, { index: false, dotfiles: 'deny', redirect: false, immutable: true, maxAge: '1y' }))
   app.use(express.static(root, { index: false, dotfiles: 'deny' }))
   app.get('/{*path}', (req, res, next) => {
     if (extname(req.path) || req.path.split('/').some(part => part.startsWith('.')) || !req.accepts('html')) {

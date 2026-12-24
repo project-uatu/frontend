@@ -11,12 +11,12 @@ export type OrganizationProject = {
 export async function allPages<T>(path: string, schema: z.ZodType<{
   data: T[]
   page: { has_more: boolean; next_cursor?: string }
-}>, signal: AbortSignal): Promise<T[]> {
+}>, signal: AbortSignal, limit = 100): Promise<T[]> {
   const items: T[] = []
   const seen = new Set<string>()
   let cursor: string | undefined
   do {
-    const params = new URLSearchParams({ limit: '100' })
+    const params = new URLSearchParams({ limit: String(limit) })
     if (cursor) params.set('cursor', cursor)
     const response = await get(`${path}?${params}`, schema, signal)
     items.push(...response.data)
@@ -28,6 +28,10 @@ export async function allPages<T>(path: string, schema: z.ZodType<{
   throw new DOMException('Request aborted', 'AbortError')
 }
 
+export function allProjects(personId: string, signal: AbortSignal) {
+  return allPages(`/api/persons/${personId}/projects`, projectsSchema, signal, 500)
+}
+
 export async function loadProjectDirectory(signal: AbortSignal): Promise<OrganizationProject[]> {
   const people = await allPages('/api/persons', peopleSchema, signal)
   const uniquePeople = [...new Map(people.map(person => [person.id, person])).values()]
@@ -36,7 +40,7 @@ export async function loadProjectDirectory(signal: AbortSignal): Promise<Organiz
     const batch = uniquePeople.slice(start, start + 4)
     const contributions = await Promise.all(batch.map(async person => ({
       person,
-      projects: await allPages(`/api/persons/${person.id}/projects`, projectsSchema, signal),
+      projects: await allProjects(person.id, signal),
     })))
     for (const contribution of contributions) {
       const seen = new Set<string>()

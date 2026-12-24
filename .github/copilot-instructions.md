@@ -27,6 +27,7 @@ TypeScript, React 19, Vite, Apache ECharts (`echarts`, `echarts-for-react`), and
 - `server/onboarding.ts` is the sole backend write route (`POST /api/persons`): require exact `OIDC_ADMIN_SUBJECTS` membership, Origin and CSRF checks, rate limiting and strict body validation. Admins must also be allowed subjects; default is no admins. Never retry uncertain writes or expose backend error bodies.
 - `src/api.ts` validates response contracts with Zod. `useResource` handles aborts, retries, and session expiry. Ordinary links navigate between the directory and person routes, which the server resolves to the SPA.
 - Charts are lazy-loaded from `src/HistoryChart.tsx`. Use the wrapper's ESM core entry with explicitly registered ECharts modules; the CommonJS core entry does not render correctly in the production bundle.
+- `yarn build` precompresses `dist/assets`; `serveWeb` in `server/app.ts` serves those copies with immutable caching. Browser-only packages belong in `devDependencies`, because the production image installs only `dependencies`.
 - Browser tests launch local OIDC and backend contract fixtures through `test/fixtures/server.ts`. Only tests may use the in-memory session store. Real startup has no authentication or persistence fallback.
 
 ## Data invariants

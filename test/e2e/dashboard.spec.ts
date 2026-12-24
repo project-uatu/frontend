@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Cookie, Page } from '@playwright/test'
 
 async function login(page: Page) {
   await page.goto('/')
@@ -160,26 +160,65 @@ test('appearance follows system settings, persists overrides, and renders readab
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
 
-test('project charts rank only the visible page and refresh on pagination', async ({ page }) => {
-  await page.route('**/api/persons/*/projects?*', async route => {
-    const next = new URL(route.request().url()).searchParams.has('cursor')
-    await route.fulfill({ json: next
-      ? { data: [{ project: 'next/project', count: 7 }], page: { has_more: false } }
-      : { data: [{ project: 'first/project', count: 2 }, { project: 'busy/project', count: 10 }],
-        page: { has_more: true, next_cursor: 'next' } },
-    })
+test.describe('profile charts', () => {
+  // Share one login so the suite stays within the sign-in rate limit.
+  let cookies: Cookie[]
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext()
+    await login(await context.newPage())
+    cookies = await context.cookies()
+    await context.close()
   })
-  await login(page)
-  await page.getByRole('link', { name: 'Alex Rivera' }).click()
-  const projects = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contributed projects', exact: true }) })
-  await expect(projects.getByRole('heading', { name: 'Most active projects on this page' })).toBeVisible()
-  await expect(projects.locator('canvas')).toBeVisible()
-  await expect(projects.getByRole('cell', { name: 'busy/project' })).toBeVisible()
-  await projects.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(projects.getByRole('cell', { name: 'next/project' })).toBeVisible()
-  await expect(projects.getByRole('cell', { name: 'busy/project' })).toHaveCount(0)
-  await expect(projects.getByRole('heading', { name: 'Most active projects on this page' })).toBeVisible()
-  await expect(projects.locator('canvas')).toBeVisible()
+  test.beforeEach(({ context }) => context.addCookies(cookies))
+
+  test('project charts rank only the visible page and refresh on pagination', async ({ page }) => {
+    await page.route('**/api/persons/*/projects?*', async route => {
+      const next = new URL(route.request().url()).searchParams.has('cursor')
+      await route.fulfill({ json: next
+        ? { data: [{ project: 'next/project', count: 7 }], page: { has_more: false } }
+        : { data: [{ project: 'first/project', count: 2 }, { project: 'busy/project', count: 10 }],
+          page: { has_more: true, next_cursor: 'next' } },
+      })
+    })
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Alex Rivera' }).click()
+    const projects = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contributed projects', exact: true }) })
+    await expect(projects.getByRole('heading', { name: 'Most active projects on this page' })).toBeVisible()
+    await expect(projects.locator('canvas')).toBeVisible()
+    await expect(projects.getByRole('cell', { name: 'busy/project' })).toBeVisible()
+    await projects.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(projects.getByRole('cell', { name: 'next/project' })).toBeVisible()
+    await expect(projects.getByRole('cell', { name: 'busy/project' })).toHaveCount(0)
+    await expect(projects.getByRole('heading', { name: 'Most active projects on this page' })).toBeVisible()
+    await expect(projects.locator('canvas')).toBeVisible()
+  })
+
+  test('recovers from a missing chart chunk with a single reload', async ({ page }) => {
+    await page.goto('/')
+    let missing = true
+    let loads = 0
+    await page.route('**/assets/HistoryChart-*.js', route => {
+      if (!missing) return route.continue()
+      missing = false
+      return route.fulfill({ status: 404, body: '' })
+    })
+    page.on('load', () => { loads++ })
+    await page.getByRole('link', { name: 'Alex Rivera' }).click()
+    await expect(page.getByRole('heading', { name: 'Daily contribution heatmap' })).toBeVisible()
+    expect(missing).toBe(false)
+    expect(loads).toBe(2)
+  })
+
+  test('offers a manual reload when a chart chunk stays missing', async ({ page }) => {
+    await page.goto('/')
+    let requests = 0
+    await page.route('**/assets/HistoryChart-*.js', route => { requests++; return route.fulfill({ status: 404, body: '' }) })
+    await page.getByRole('link', { name: 'Alex Rivera' }).click()
+    await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+    expect(requests).toBeLessThanOrEqual(4)
+  })
 })
 
 test('profile sections have independent all-history defaults, presets, date ranges and pagination', async ({ page }) => {

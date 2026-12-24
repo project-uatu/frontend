@@ -45,11 +45,13 @@ export function latestCounts(counts: Count[]): Count[] {
 }
 
 export function dailySeries(counts: Count[], from: string, to: string, metric: string) {
-  const latest = latestCounts(counts).filter(count => count.metric === metric)
+  const latest = latestCounts(counts.filter(count => count.metric === metric))
+  const values = new Map<string, number>()
   const groups = new Map<string, { forge: string; kind: string }>()
   for (const count of latest) {
     const group = { forge: count.forge_instance_id, kind: count.kind ?? '' }
     groups.set(JSON.stringify([group.forge, group.kind]), group)
+    values.set(JSON.stringify([group.forge, group.kind, new Date(count.date).toISOString().slice(0, 10)]), count.value)
   }
   const days: string[] = []
   for (let date = Date.parse(from); date < Date.parse(to); date += 86400000) {
@@ -59,13 +61,7 @@ export function dailySeries(counts: Count[], from: string, to: string, metric: s
     days,
     series: [...groups.values()].map(({ forge, kind }) => ({
       name: kind ? `${forge} / ${kind}` : forge,
-      values: days.map(day => {
-        const observation = latest.find(count =>
-          count.forge_instance_id === forge && (count.kind ?? '') === kind &&
-          new Date(count.date).toISOString().slice(0, 10) === day,
-        )
-        return observation?.value ?? null
-      }),
+      values: days.map(day => values.get(JSON.stringify([forge, kind, day])) ?? null),
     })),
   }
 }

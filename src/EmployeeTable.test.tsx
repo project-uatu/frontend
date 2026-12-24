@@ -21,7 +21,7 @@ it('shows source coverage and counts all recorded project pages rather than the 
   expect(await screen.findByTitle('GitHub commits: Partial coverage; 2 gaps')).toBeVisible()
   const row = screen.getByRole('row', { name: /Alex Rivera/ })
   expect(within(row).getByRole('cell', { name: '2' })).toHaveClass('numeric')
-  expect(requests).toContain(`/api/persons/${person.id}/projects?limit=100&cursor=next`)
+  expect(requests).toContain(`/api/persons/${person.id}/projects?limit=500&cursor=next`)
   expect(screen.getByRole('link', { name: /Alex Rivera/ })).toHaveAttribute('href', `/persons/${person.id}`)
 })
 

@@ -14,7 +14,7 @@ describe.skipIf(!databaseUrl)('PostgreSQL sessions', () => {
     const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
     const tableName = `test_session_${randomBytes(8).toString('hex')}`
     const PgStore = connectPgSimple(session)
-    const stores = [new PgStore({ pool, tableName }), new PgStore({ pool, tableName })]
+    const stores = [0, 1].map(() => new PgStore({ pool, tableName, disableTouch: true }))
     const config = loadConfig({
       APP_URL: 'http://127.0.0.1:3000',
       UATU_BACKEND_URL: 'http://127.0.0.1:8080',
