@@ -42,7 +42,7 @@ function TimelineData({ data, bucket }: { data: ActivityData; bucket: BucketSize
     <p className="timeline-summary"><strong>{page.total.toLocaleString()}</strong> recorded events · {coverageLabels[page.coverage.status]} · UTC</p>
     <div className="timeline-chart" aria-hidden="true">
       <div className="timeline-bars">{buckets.map((item, index) => {
-        const height = item.count === 0 ? 0 : Math.max(4, (item.count / maximum) * 100)
+        const height = item.count > 0 ? Math.max(4, (item.count / maximum) * 100) : item.coverage.status === 'complete' ? 0 : 4
         const showLabel = buckets.length <= 16 || index % labelEvery === 0 || index === buckets.length - 1
         return <div className="timeline-column" key={`${item.start}/${item.end}`}>
           <div className="timeline-bar-track"><div className={`timeline-bar ${item.coverage.status}`} style={{ height: `${height}%` }} title={`${formatDate(item.start)} through ${formatDate(item.end)}: ${item.count.toLocaleString()} recorded events; ${coverageLabels[item.coverage.status]}`} /></div>

@@ -84,6 +84,7 @@ it('shows the organization timeline with exact values and coverage states', asyn
   expect(screen.getByRole('table', { name: 'Organization activity by time bucket' })).toBeVisible()
   expect(screen.getByText('Coverage unknown')).toBeVisible()
   expect(screen.getAllByText(/Partial coverage/).length).toBeGreaterThan(0)
+  expect(document.querySelector('.timeline-bar.unknown')).toHaveStyle({ height: '4%' })
   expect(activityRequests()).toHaveLength(1)
   expect(activityRequests()[0].searchParams.get('bucket')).toBe('week')
   expect(activityRequests()[0].searchParams.has('from')).toBe(true)
