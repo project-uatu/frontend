@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useHistoryState } from './navigation'
 import { dateRange, defaultDates, yearToDate } from './history'
 
 export function DateFilter({ label, history = false, onChange }: {
@@ -7,8 +8,8 @@ export function DateFilter({ label, history = false, onChange }: {
   onChange: (range: { from: string; to: string } | undefined) => void
 }) {
   const id = useId()
-  const [scope, setScope] = useState(history ? 'year' : 'all')
-  const [dates, setDates] = useState(defaultDates)
+  const [scope, setScope] = useHistoryState(`${label}: scope`, history ? 'year' : 'all')
+  const [dates, setDates] = useHistoryState(`${label}: dates`, defaultDates)
   const [invalid, setInvalid] = useState(false)
   return <div className="date-filter">
     <label htmlFor={id}>{label}</label>

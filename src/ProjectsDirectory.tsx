@@ -4,6 +4,7 @@ import type { OrganizationProject } from './api'
 import { EmptyState, Result, Skeleton } from './Feedback'
 import { initials } from './identity'
 import { readableLabel } from './labels'
+import { useDraft, useHistoryState, usePageTitle, usePaging } from './navigation'
 import Pager from './Pager'
 import { useResource } from './useResource'
 
@@ -26,11 +27,12 @@ function AllContributors({ project }: { project: OrganizationProject }) {
 }
 
 export default function ProjectsDirectory() {
-  const [input, setInput] = useState('')
-  const [query, setQuery] = useState('')
-  const [cursors, setCursors] = useState<string[]>([])
-  const [sort, setSort] = useState<Sort>('contributors')
-  const [ascending, setAscending] = useState(false)
+  const [query, setQuery] = useHistoryState('organization-query', '')
+  const [input, setInput] = useDraft(query)
+  const [sort, setSort] = useHistoryState<Sort>('organization-sort', 'contributors')
+  const [ascending, setAscending] = useHistoryState('organization-ascending', false)
+  const [cursors, setCursors] = usePaging('organization-page', JSON.stringify([query, sort, ascending]))
+  usePageTitle('Projects')
   const [selected, setSelected] = useState<OrganizationProject>()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -46,7 +48,6 @@ export default function ProjectsDirectory() {
   function changeSort(column: Sort) {
     setAscending(column === sort ? !ascending : column === 'project')
     setSort(column)
-    setCursors([])
   }
   function sortHeader(column: Sort, label: string) {
     return <th className={column === 'events' ? 'numeric' : undefined} aria-sort={sort === column ? ascending ? 'ascending' : 'descending' : 'none'}>
@@ -57,7 +58,7 @@ export default function ProjectsDirectory() {
     <p className="eyebrow">Your organization's footprint</p>
     <h1>Projects</h1>
     <p className="muted">The projects your people support, across all recorded history. Collection gaps may mean missing projects or contributors.</p>
-    <form className="toolbar" onSubmit={event => { event.preventDefault(); setQuery(input.trim()); setCursors([]) }}>
+    <form className="toolbar" onSubmit={event => { event.preventDefault(); setCursors([]); setQuery(input.trim()) }}>
       <label>Find a project or contributor<input type="search" maxLength={100} value={input} onChange={event => setInput(event.target.value)} /></label>
       <button type="submit">Search</button>
       <span className="muted" role="status">{loading ? data && 'Loading projects...' : data && `${data.page.total.toLocaleString()} ${data.page.total === 1 ? 'project' : 'projects'}${query ? ' matching your search' : ' recorded'}`}</span>

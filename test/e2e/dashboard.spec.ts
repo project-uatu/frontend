@@ -206,6 +206,193 @@ test.describe('profile charts', () => {
     await expect(projects.locator('canvas')).toBeVisible()
   })
 
+  test('moves between pages without reloading and restores the previous view', async ({ page }) => {
+    const people = Array.from({ length: 25 }, (_, index) => ({ id: `00000000-0000-4000-8000-0000000001${index + 10}`, display_name: `Person ${index}`, event_count: 1 }))
+    await page.route('**/api/projects?*', route => {
+      const params = new URL(route.request().url()).searchParams
+      const name = `${params.get('sort')}-${params.get('cursor') ?? 'first'}`
+      return route.fulfill({ json: {
+        data: people.map((person, index) => ({ forge: 'github.com', project: `${name}/${index}`, event_count: 1, contributor_count: 1,
+          contributors: [index === 24 ? { id: '00000000-0000-4000-8000-000000000001', display_name: 'Alex Rivera', event_count: 1 } : person] })),
+        page: params.has('cursor') ? { has_more: false, total: 50 } : { has_more: true, next_cursor: 'second', total: 50 },
+      } })
+    })
+    const menu = page.getByRole('complementary', { name: 'Main navigation' })
+    let documents = 0
+    let api: string[] = []
+    page.on('request', request => {
+      if (request.isNavigationRequest()) documents++
+      if (request.url().includes('/api/')) api.push(request.url())
+    })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Alex Rivera' })).toBeVisible()
+    await expect(page).toHaveTitle('Employees - Uatu')
+    await menu.getByRole('link', { name: 'Projects', exact: true }).click()
+    await expect(page.getByText('contributors-first/0', { exact: true })).toBeVisible()
+    await expect(page).toHaveTitle('Projects - Uatu')
+    await expect(page.getByRole('main', { name: 'Projects' })).toBeFocused()
+    await page.getByRole('searchbox').fill('alex')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await page.getByRole('button', { name: 'Recorded events', exact: true }).click()
+    await expect(page.getByText('events-first/0', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(page.getByText('events-second/0', { exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Alex Rivera' }).scrollIntoViewIfNeeded()
+    const position = await page.evaluate<number>('window.scrollY')
+    expect(position).toBeGreaterThan(300)
+    await page.getByRole('link', { name: 'Alex Rivera' }).click()
+    await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+    await expect(page).toHaveTitle('Alex Rivera - Uatu')
+    expect(await page.evaluate<number>('window.scrollY')).toBe(0)
+    await page.getByLabel('Contribution metric', { exact: true }).selectOption('reviews')
+    await page.getByRole('navigation', { name: 'Profile sections' }).getByRole('link', { name: 'Activity' }).click()
+    await expect(page).toHaveURL(/#recorded-activity$/)
+    await expect(page.getByLabel('Contribution metric', { exact: true })).toHaveValue('reviews')
+    const metric = page.getByLabel('Contribution metric', { exact: true })
+    await metric.selectOption('issues')
+    await page.goBack()
+    await expect(page).not.toHaveURL(/#/)
+    await expect(metric).toHaveValue('reviews')
+    await page.goForward()
+    await expect(metric).toHaveValue('issues')
+    await page.goBack()
+    await expect(metric).toHaveValue('reviews')
+    await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+
+    api = []
+    await page.goBack()
+    await expect(page.getByText('events-second/0', { exact: true })).toBeVisible()
+    await expect(page.getByText('Page 2 of 2')).toBeVisible()
+    await expect(page.getByRole('searchbox')).toHaveValue('alex')
+    await expect.poll(() => page.evaluate<number>('window.scrollY')).toBeGreaterThan(position - 50)
+    expect(api).toEqual([])
+    await page.goForward()
+    await expect(page.getByLabel('Contribution metric', { exact: true })).toHaveValue('reviews')
+    expect(documents).toBe(1)
+
+    await menu.getByRole('link', { name: 'Projects', exact: true }).click()
+    await expect(page.getByRole('searchbox')).toHaveValue('')
+    await expect(page.getByText('contributors-first/0', { exact: true })).toBeVisible()
+    api = []
+    await menu.getByRole('link', { name: 'Projects', exact: true }).click()
+    await expect.poll(() => api.length).toBe(1)
+    const opened = page.context().waitForEvent('page')
+    await page.getByRole('link', { name: 'Employees', exact: true }).click({ modifiers: ['ControlOrMeta'] })
+    await (await opened).close()
+    await expect(page).toHaveURL(/\/projects$/)
+  })
+
+  test('restores the scroll position when the list has to load again', async ({ page }) => {
+    let requests = 0
+    let release = () => {}
+    let held: Promise<void> | undefined
+    const hold = () => { held = new Promise(resolve => { release = resolve }) }
+    await page.route('**/api/projects?*', async route => {
+      requests++
+      await held
+      await route.fulfill({ json: {
+        data: Array.from({ length: 25 }, (_, index) => ({ forge: 'github.com', project: `long/${index}`, event_count: 1, contributor_count: 1,
+          contributors: [{ id: '00000000-0000-4000-8000-000000000001', display_name: `Alex ${index}`, event_count: 1 }] })),
+        page: { has_more: false, total: 25 },
+      } })
+    })
+    const scroll = () => page.evaluate<number>('window.scrollY')
+    const link = page.getByRole('link', { name: 'Alex 20', exact: true })
+    const now = Date.now()
+    await page.goto('/projects')
+    await link.scrollIntoViewIfNeeded()
+    const position = await scroll()
+    expect(position).toBeGreaterThan(300)
+    await link.click()
+    await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+
+    await page.clock.setFixedTime(now + 120000)
+    hold()
+    await page.goBack()
+    await expect(page.getByText('Loading projects...')).toBeAttached()
+    await expect.poll(() => requests).toBe(2)
+    release()
+    await expect(link).toBeVisible()
+    await expect.poll(scroll).toBe(position)
+
+    hold()
+    await page.reload()
+    await expect(page.getByText('Loading projects...')).toBeAttached()
+    release()
+    await expect(link).toBeVisible()
+    await expect.poll(scroll).toBe(position)
+
+    // Scrolling while the list loads takes over from the saved position.
+    await link.click()
+    await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+    await page.clock.setFixedTime(now + 240000)
+    hold()
+    await page.goBack()
+    await expect(page.getByText('Loading projects...')).toBeAttached()
+    await page.mouse.move(600, 400)
+    await page.mouse.wheel(0, -2000)
+    await expect.poll(scroll).toBe(0)
+    release()
+    await expect(page.getByText('long/0', { exact: true })).toBeVisible()
+    await page.waitForTimeout(300)
+    expect(await scroll()).toBe(0)
+
+    // Input that cannot scroll any further also replaces the saved position.
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await link.scrollIntoViewIfNeeded()
+    await link.click()
+    await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+    await page.clock.setFixedTime(now + 360000)
+    hold()
+    await page.goBack()
+    await expect(page.getByText('Loading projects...')).toBeAttached()
+    await page.waitForTimeout(100)
+    expect(await scroll()).toBe(0)
+    await page.mouse.wheel(0, -100)
+    await page.waitForTimeout(100)
+    release()
+    await expect(page.getByText('long/0', { exact: true })).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('long/0', { exact: true })).toBeVisible()
+    await page.waitForTimeout(300)
+    expect(await scroll()).toBe(0)
+
+    // Leaving right after scrolling keeps the latest position.
+    await page.getByRole('link', { name: 'Employees', exact: true }).click()
+    await page.getByRole('link', { name: 'Projects', exact: true }).click()
+    await expect(page.getByText('long/0', { exact: true })).toBeVisible()
+    await page.evaluate('window.scrollTo(0, 300)')
+    await page.waitForTimeout(300)
+    await page.evaluate('window.scrollTo(0, 700); requestAnimationFrame(() => requestAnimationFrame(() => history.back()))')
+    await expect(page.getByRole('main', { name: 'Employees' })).toBeVisible()
+    await page.goForward()
+    await expect(page.getByText('long/0', { exact: true })).toBeVisible()
+    await page.waitForTimeout(300)
+    expect(await scroll()).toBe(700)
+  })
+
+  test('repeating a search returns to the first page', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(page.getByRole('link', { name: 'Sam Chen' })).toBeVisible()
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page.getByRole('link', { name: 'Alex Rivera' })).toBeVisible()
+  })
+
+  test('shows where keyboard focus lands after moving to another page', async ({ page }) => {
+    await page.goto('/')
+    const link = page.getByRole('complementary', { name: 'Main navigation' }).getByRole('link', { name: 'Projects', exact: true })
+    await expect(page.getByRole('link', { name: 'Alex Rivera' })).toBeVisible()
+    await link.focus()
+    await page.keyboard.press('Enter')
+    const main = page.getByRole('main', { name: 'Projects' })
+    await expect(main).toBeFocused()
+    await expect(main).toHaveCSS('outline-style', 'solid')
+    await page.getByRole('link', { name: 'Employees', exact: true }).click()
+    await expect(page.getByRole('main', { name: 'Employees' })).toBeFocused()
+    await expect(page.getByRole('main', { name: 'Employees' })).toHaveCSS('outline-style', 'none')
+  })
+
   test('recovers from a missing chart chunk with a single reload', async ({ page }) => {
     await page.goto('/')
     let missing = true
@@ -219,7 +406,7 @@ test.describe('profile charts', () => {
     await page.getByRole('link', { name: 'Alex Rivera' }).click()
     await expect(page.getByRole('heading', { name: 'Daily contribution heatmap' })).toBeVisible()
     expect(missing).toBe(false)
-    expect(loads).toBe(2)
+    expect(loads).toBe(1)
   })
 
   test('offers a manual reload when a chart chunk stays missing', async ({ page }) => {

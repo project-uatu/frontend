@@ -38,6 +38,14 @@ React and Vite provide the browser application. An Express backend-for-frontend
 from the same origin. During development, that same server uses Vite middleware.
 `yarn preview` only previews static assets; it is not the application server.
 
+Moving between pages does not reload the app. Responses are kept in browser memory
+for up to one minute, so going back is immediate; reloading or following a link to
+the current page requests fresh data. Adding an employee clears the kept responses
+but does not update the directory already on screen; use its refresh link. Signing
+out or an expired session also clears them. Searches, filters, sorting, list pages
+and scroll positions belong to the browser history entry, so Back, Forward and
+reload restore them.
+
 The BFF handles OIDC Authorization Code + PKCE and validates ID tokens through
 `openid-client`. Only subjects explicitly authorized by `OIDC_ALLOWED_SUBJECTS`
 can access the organization. PostgreSQL stores server-side sessions; browsers

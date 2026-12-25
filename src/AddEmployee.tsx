@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { z } from 'zod'
 import type { Session } from './api'
+import { clearResources } from './useResource'
 
 const createdSchema = z.object({
   data: z.object({ person: z.object({ id: z.uuid() }), job: z.object({ id: z.uuid(), status: z.string() }) }),
@@ -39,7 +40,11 @@ export default function AddEmployee({ session }: { session: Session }) {
           setCreated(createdSchema.parse(await response.json()))
         } catch (error) {
           setError(error instanceof Error && !(error instanceof z.ZodError) ? error.message : 'Onboarding could not be confirmed. Check the directory before trying again.')
-        } finally { setBusy(false) }
+        } finally {
+          // The employee may have been added even if the response was lost.
+          clearResources()
+          setBusy(false)
+        }
       }}>
         <p className="muted">Track a public forge account and queue initial collection. This does not grant dashboard sign-in access.</p>
         <fieldset disabled={busy}>
