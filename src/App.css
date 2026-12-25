@@ -77,6 +77,8 @@ main:focus-visible { outline-offset: -3px; }
 .pager { display: flex; gap: .8rem; align-items: center; justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .8rem; }
 .pager button { padding: .4rem .8rem; font-size: .8rem; }
 .person-link { display: inline-flex; gap: .85rem; align-items: center; color: #25375e; font-weight: 600; }
+.person-link:hover { text-decoration: none; }
+.person-link:hover .person-name { text-decoration: underline; text-underline-offset: 3px; }
 .person-link small { display: block; font-size: .75rem; font-weight: 400; margin-top: .1rem; }
 .profile-back { margin-bottom: 1rem; }
 .back-link { display: inline-flex; align-items: center; gap: .45rem; font-size: .8rem; font-weight: 600; }
