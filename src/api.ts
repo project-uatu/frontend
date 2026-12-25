@@ -19,7 +19,10 @@ export const sessionSchema = z.object({
   user: z.object({ name: z.string(), canManageEmployees: z.boolean().default(false) }),
   csrf: z.string(),
 })
-export const peopleSchema = z.object({ data: z.array(person), page })
+export const peopleSchema = z.object({
+  data: z.array(person.extend({ sources: z.array(source), project_count: z.number().int().nonnegative() })),
+  page,
+})
 export const personSchema = z.object({ data: person.extend({ sources: z.array(source) }) })
 export const countsSchema = z.object({
   data: z.array(z.object({
@@ -59,6 +62,24 @@ export const projectsSchema = z.object({
   data: z.array(z.object({ project: z.string(), count: z.number().int().nonnegative() })),
   page,
 })
+const contributor = z.object({
+  id: z.uuid(),
+  display_name: z.string().optional(),
+  event_count: z.number().int().nonnegative(),
+})
+const organizationProject = z.object({
+  forge: z.string(),
+  project: z.string(),
+  event_count: z.number().int().nonnegative(),
+  contributor_count: z.number().int().nonnegative(),
+  contributors: z.array(contributor),
+})
+export const organizationProjectsSchema = z.object({
+  data: z.array(organizationProject),
+  page: page.and(z.object({ total: z.number().int().nonnegative() })),
+})
+export const projectContributorsSchema = z.object({ data: z.array(contributor), page })
+export type OrganizationProject = z.infer<typeof organizationProject>
 export type Session = z.infer<typeof sessionSchema>
 export type Count = z.infer<typeof countsSchema>['data'][number]
 

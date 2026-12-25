@@ -4,12 +4,25 @@ import type { Config } from './config.ts'
 
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const personPath = new RegExp(`^/persons/${uuid}(?:/(activity|projects|counts|coverage))?$`, 'i')
+const collections: Record<string, string> = {
+  '/persons': 'directory',
+  '/projects': 'organizationProjects',
+  '/projects/contributors': 'projectContributors',
+}
+const values: Record<string, string[]> = {
+  include: ['sources', 'project_count', 'sources,project_count'],
+  sort: ['contributors', 'events', 'project'],
+  order: ['asc', 'desc'],
+}
+const maxLength: Record<string, number> = { cursor: 2048, project: 1000, forge: 253 }
 const timestamp = z.iso.datetime({ offset: true })
 
 export function validateQuery(path: string, query: URLSearchParams): string | undefined {
-  const route = path === '/persons' ? 'directory' : path.split('/')[3] ?? 'person'
+  const route = collections[path] ?? path.split('/')[3] ?? 'person'
   const allowed: Record<string, string[]> = {
-    directory: ['q', 'limit', 'cursor'],
+    directory: ['q', 'include', 'limit', 'cursor'],
+    organizationProjects: ['q', 'sort', 'order', 'limit', 'cursor'],
+    projectContributors: ['forge', 'project', 'limit', 'cursor'],
     person: [],
     activity: ['from', 'to', 'source', 'kind', 'limit', 'cursor'],
     projects: ['from', 'to', 'limit', 'cursor'],
@@ -18,11 +31,12 @@ export function validateQuery(path: string, query: URLSearchParams): string | un
   }
   for (const [key, value] of query) {
     if (!allowed[route]?.includes(key) || query.getAll(key).length !== 1) return 'Unsupported or repeated query parameter'
-    const max = key === 'cursor' ? 2048 : 100
-    if (value.length > max) return 'Query parameter is too long'
+    if (value.length > (maxLength[key] ?? 100)) return 'Query parameter is too long'
+    if (values[key] && !values[key].includes(value)) return 'Unsupported query parameter value'
   }
+  if (route === 'projectContributors' && (!query.get('forge') || !query.get('project'))) return 'Provide a forge and a project'
   const limit = query.get('limit')
-  if (limit !== null && (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > (route === 'directory' ? 100 : 500))) {
+  if (limit !== null && (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > (collections[path] ? 100 : 500))) {
     return 'Invalid page size'
   }
   const from = query.get('from')
@@ -43,7 +57,7 @@ export function backendApi(config: Config): RequestHandler {
       res.status(405).json({ error: { message: 'This API route only supports GET requests' } })
       return
     }
-    if (req.path !== '/persons' && !personPath.test(req.path)) {
+    if (!Object.hasOwn(collections, req.path) && !personPath.test(req.path)) {
       res.status(404).json({ error: { message: 'API route not found' } })
       return
     }

@@ -121,7 +121,9 @@ idp.post('/test/expire', async (_req, res) => {
 const personId = '00000000-0000-4000-8000-000000000001'
 const forgeId = '00000000-0000-4000-8000-000000000002'
 const person = { id: personId, display_name: 'Alex Rivera', created_at: '2025-01-01T00:00:00Z' }
+const sam = { ...person, id: '00000000-0000-4000-8000-000000000003', display_name: 'Sam Chen' }
 const now = new Date().toISOString()
+const source = { source: 'github.com', status: 'partial', gap_count: 1, recorded_at: now }
 const day = `${now.slice(0, 10)}T00:00:00Z`
 let unavailable = false
 let onboardedPerson: typeof person | undefined
@@ -154,15 +156,34 @@ backend.get('/v1/persons', (req, res) => {
     res.json({ data: [], page: { has_more: false } })
     return
   }
+  const included = req.query.include === 'sources,project_count'
   res.json(req.query.cursor
-    ? { data: [{ ...person, id: '00000000-0000-4000-8000-000000000003', display_name: 'Sam Chen' }], page: { has_more: false } }
-    : { data: [person], page: { has_more: true, next_cursor: 'second-page' } })
+    ? { data: [{ ...sam, ...(included && { sources: [], project_count: 2 }) }], page: { has_more: false } }
+    : { data: [{ ...person, ...(included && { sources: [source], project_count: 1 }) }], page: { has_more: true, next_cursor: 'second-page' } })
+})
+// Alex and Sam share one event in example/project, so its total is below the sum of theirs.
+const projects = [
+  { forge: 'github.com', project: 'example/project', event_count: 4, contributor_count: 2, contributors: [
+    { id: personId, display_name: 'Alex Rivera', event_count: 3 }, { id: sam.id, display_name: 'Sam Chen', event_count: 2 },
+  ] },
+  { forge: 'gitlab.com', project: 'another/project', event_count: 1, contributor_count: 1, contributors: [
+    { id: sam.id, display_name: 'Sam Chen', event_count: 1 },
+  ] },
+]
+backend.get('/v1/projects', (req, res) => {
+  const search = String(req.query.q ?? '').toLowerCase()
+  const direction = req.query.order === 'asc' ? 1 : -1
+  const data = projects.filter(item => [item.project, ...item.contributors.map(({ display_name }) => display_name)]
+    .some(value => value.toLowerCase().includes(search)))
+    .sort((a, b) => direction * (req.query.sort === 'project' ? a.project.localeCompare(b.project)
+      : req.query.sort === 'events' ? a.event_count - b.event_count : a.contributor_count - b.contributor_count))
+  res.json({ data, page: { has_more: false, total: data.length } })
 })
 backend.get(`/v1/persons/${personId}`, (_req, res) => res.json({
-  data: { ...person, sources: [{ source: 'github.com', status: 'partial', gap_count: 1, recorded_at: now }] },
+  data: { ...person, sources: [source] },
 }))
-backend.get('/v1/persons/00000000-0000-4000-8000-000000000003', (_req, res) => res.json({
-  data: { ...person, id: '00000000-0000-4000-8000-000000000003', display_name: 'Sam Chen', sources: [] },
+backend.get(`/v1/persons/${sam.id}`, (_req, res) => res.json({
+  data: { ...sam, sources: [] },
 }))
 backend.get(`/v1/persons/${onboardedId}`, (_req, res) => {
   if (!onboardedPerson) { res.sendStatus(404); return }
@@ -195,7 +216,7 @@ backend.get(`/v1/persons/${personId}/activity`, (req, res) => res.json({
 backend.get(`/v1/persons/${personId}/projects`, (_req, res) => res.json({
   data: [{ project: 'example/project', count: 3 }], page: { has_more: false },
 }))
-backend.get('/v1/persons/00000000-0000-4000-8000-000000000003/projects', (_req, res) => res.json({
+backend.get(`/v1/persons/${sam.id}/projects`, (_req, res) => res.json({
   data: [{ project: 'example/project', count: 2 }, { project: 'another/project', count: 1 }], page: { has_more: false },
 }))
 

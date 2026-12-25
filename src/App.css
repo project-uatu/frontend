@@ -46,12 +46,16 @@
 .project-name { color: #25375e; font-weight: 600; font-size: .95rem; }
 .projects-directory .project-name { width: 35%; }
 .projects-directory td { vertical-align: top; }
+.project-name small { display: block; margin-top: .2rem; color: var(--muted); font-size: .75rem; font-weight: 400; }
+.project-contributors li:has(button) { display: flex; align-items: center; font-size: .8rem; }
+[aria-busy="true"] .projects-directory tbody { opacity: .55; }
 .sort-button { padding: 0; border: 0; border-radius: 3px; font: inherit; text-transform: inherit; letter-spacing: inherit; white-space: nowrap; }
 .project-open { padding: 0; border: 0; border-radius: 3px; font: inherit; text-align: left; overflow-wrap: anywhere; }
 .sort-button, .project-open,
 :root[data-theme="dark"] .sort-button, :root[data-theme="dark"] .project-open { background: transparent; color: inherit; }
 .sort-button:hover:not(:disabled), .project-open:hover:not(:disabled),
 :root[data-theme="dark"] .sort-button:hover:not(:disabled), :root[data-theme="dark"] .project-open:hover:not(:disabled) { background: transparent; color: var(--accent); box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
+.projects-directory .project-contributors .project-open { color: var(--accent); }
 .project-dialog h2 { overflow-wrap: anywhere; }
 .project-people { list-style: none; padding: 0; margin: 1rem 0 0; }
 .project-people li { padding: .8rem 0; border-top: 1px solid var(--border); }
@@ -60,8 +64,6 @@
 .directory-source { display: inline-flex; align-items: center; gap: .35rem; font-size: .7rem; padding: .15rem .45rem; border: 1px solid var(--border); border-radius: 5px; white-space: nowrap; }
 .source-dot { width: 5px; height: 5px; border-radius: 50%; background: #886115; }
 .source-dot.complete { background: #27856e; }
-.inline-error { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; color: #a33436; font-size: .75rem; }
-.inline-error button { padding: .2rem .4rem; font-size: .7rem; }
 .nav-icon { font-size: 1.25rem; line-height: 1; }
 .dashboard { max-width: 1400px; margin: 0 auto 0 216px; padding: 1.8rem 2.5rem 4rem; min-width: 0; }
 .badge { display: inline-block; padding: .2rem .65rem; border: 1px solid #e2e7f0; border-radius: 6px; background: #f8f9fc; color: #586780; font-size: .7rem; font-weight: 600; }
@@ -158,7 +160,7 @@
 .empty-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #edf0fc; color: var(--accent); }
 .skeleton { padding: 1rem 0; }
 .skeleton > div { display: grid; gap: .8rem; }
-.skeleton span:not(.sr-only), .row-skeleton { display: block; height: 44px; border-radius: 8px; background: #edf0f6; }
+.skeleton span:not(.sr-only) { display: block; height: 44px; border-radius: 8px; background: #edf0f6; }
 .skeleton-chart > div { grid-template-columns: 1fr 1fr 1fr; align-items: end; min-height: 220px; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; }
 .skeleton-chart span:nth-child(1) { height: 110px; }
 .skeleton-chart span:nth-child(2) { height: 175px; }
@@ -166,7 +168,6 @@
 .skeleton-profile span:nth-child(1) { width: 50%; }
 .skeleton-profile span:nth-child(2) { width: 75%; height: 20px; }
 .skeleton-profile span:nth-child(3) { width: 40%; height: 20px; }
-.row-skeleton { width: 80%; height: 16px; }
 .login { display: grid; grid-template-columns: 1.1fr 1fr; min-height: 100svh; background: white; }
 .login-story { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: clamp(2rem, 5vw, 5rem); background: #eef1fc; }
 .login-story .brand { align-self: flex-start; }
@@ -255,9 +256,7 @@ summary { cursor: pointer; color: var(--accent); font-size: .8rem; font-weight: 
 :root[data-theme="dark"] .project-contributors a:hover,
 :root[data-theme="dark"] .empty-mark { background: #283655; }
 :root[data-theme="dark"] .section-controls { background: #131d2f; }
-:root[data-theme="dark"] .skeleton span:not(.sr-only),
-:root[data-theme="dark"] .row-skeleton { background: #263247; }
-:root[data-theme="dark"] .inline-error { color: #ffc0ba; }
+:root[data-theme="dark"] .skeleton span:not(.sr-only) { background: #263247; }
 :root[data-theme="dark"] .source-dot { background: #f0d496; }
 :root[data-theme="dark"] .source-dot.complete { background: #a0e2b9; }
 :root[data-theme="dark"] .profile-nav a:hover { background: #283655; }

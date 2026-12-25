@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import type { z } from 'zod'
 import {
   activitySchema, countsSchema, coverageSchema, peopleSchema, personSchema,
@@ -8,7 +7,6 @@ import {
 import type { Session } from './api'
 import { dateRange, defaultDates } from './history'
 import { useResource } from './useResource'
-import type { Resource } from './useResource'
 import ChartBoundary from './ChartBoundary'
 import { forgeLabels, readableLabel } from './labels'
 import { AppearanceControl } from './Theme'
@@ -17,7 +15,8 @@ import { DateFilter } from './DateFilter'
 import AddEmployee from './AddEmployee'
 import EmployeeTable from './EmployeeTable'
 import { initials } from './identity'
-import { EmptyState, Skeleton } from './Feedback'
+import { EmptyState, Result, Skeleton } from './Feedback'
+import Pager from './Pager'
 import './App.css'
 
 const loadHistoryChart = () => import('./HistoryChart')
@@ -32,31 +31,9 @@ function readableDate(value: string, time = false) {
   }).format(new Date(value))
 }
 
-function Result<T>({ result, retry, children, loading }: {
-  result: Resource<T>; retry: () => void; children: (data: T) => ReactNode; loading?: ReactNode
-}) {
-  if (result.status === 'loading') return loading ?? <Skeleton />
-  if (result.status === 'error') return <div role="alert"><p>{result.message}</p><button onClick={retry}>Retry</button></div>
-  return children(result.data)
-}
-
-function Pager({ page, cursors, setCursors }: {
-  page: { has_more: boolean; next_cursor?: string }
-  cursors: string[]
-  setCursors: (cursors: string[]) => void
-}) {
-  return <nav className="pager" aria-label="Pagination">
-    <button disabled={cursors.length === 0} onClick={() => setCursors(cursors.slice(0, -1))}>Previous</button>
-    <span>Page {cursors.length + 1}</span>
-    <button disabled={!page.has_more} onClick={() => {
-      if (page.next_cursor) setCursors([...cursors, page.next_cursor])
-    }}>Next</button>
-  </nav>
-}
-
 function DirectoryPage({ query }: { query: string }) {
   const [cursors, setCursors] = useState<string[]>([])
-  const params = new URLSearchParams({ limit: '25' })
+  const params = new URLSearchParams({ include: 'sources,project_count', limit: '25' })
   if (query) params.set('q', query)
   if (cursors.length) params.set('cursor', cursors[cursors.length - 1])
   const resource = useResource(`/api/persons?${params}`, peopleSchema)

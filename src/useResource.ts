@@ -32,6 +32,7 @@ export function useResource<T>(url: string, schema: z.ZodType<T>) {
   }, [url, schema, attempt])
   return {
     result: result.url === url && result.attempt === attempt ? result.value : { status: 'loading' as const },
+    previous: result.value.status === 'ready' ? result.value.data : undefined,
     retry: () => setAttempt(value => value + 1),
   }
 }

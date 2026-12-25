@@ -20,17 +20,16 @@ RFC3339 date domain while preserving cursor pagination.
 
 The organization-wide **Projects** page lists projects across all tracked employees'
 recorded history, with contributor profile links and project/contributor search.
-It loads every employee and per-person project page using the existing read API,
-with at most four employees loading concurrently. Large rosters can take longer;
-failed loads show an error rather than a partial organization total. Event counts
-sum per-person records and may overlap between employees; they are not unique
-organization events or commit totals. Collection gaps still apply.
+The backend searches, sorts and pages the list, so the page needs one request
+whatever the roster size. An event shared by several employees counts once per project; event
+counts are not commit totals. The same path on two forges is two projects. Each
+row shows up to ten contributors with the most recorded events, and selecting a
+project shows all of them. Collection gaps still apply.
 
 Employee directory rows show source coverage and all-recorded-history project
-counts. Details load separately from the roster, for at most four employees at a
-time, following every project page. Failed details remain explicitly unavailable,
-not zero. Profile history groups period/metric controls above the daily heatmap;
-the smaller daily trend and expandable data notes provide supporting detail.
+counts, loaded with the roster in one request. Employees without any coverage
+show "Not collected" instead of zero projects. Profile history groups
+period/metric controls above the daily heatmap; the smaller daily trend and expandable data notes provide supporting detail.
 
 ## Architecture
 
@@ -228,13 +227,12 @@ export GITHUB_TOKEN
 docker run --rm --network uatu-frontend-integration \
   --env UATU_DATABASE_URL='postgres://uatu:local-only@uatu-frontend-integration-db:5432/uatu?sslmode=disable' \
   --env UATU_FORGES=github.com --env GITHUB_TOKEN \
-  uatu:frontend-local-v0.2.0 collect <github-login>
+  ghcr.io/project-uatu/backend:0.3.0 collect <github-login>
 unset GITHUB_TOKEN
 ```
 
-The network, database container, and image names above are those used by the
-local integration environment; adjust them for your setup. The image can be
-built from the backend's `v0.2.0` release when its GHCR package is inaccessible.
+The network and database container names above are those used by the local
+integration environment; adjust them for your setup.
 Container environment variables are visible to Docker administrators; remove
 collector containers after use. Collection can take time or hit source limits.
 Keep gaps visible and do not interpret incomplete data as no activity.
@@ -295,11 +293,14 @@ Project counts represent recorded events, not commits alone. Coverage gaps and
 missing data remain visible rather than being presented as inactivity.
 
 Browser response schemas follow the backend
-[OpenAPI contract](https://github.com/project-uatu/backend/blob/5eb8dbc908c994ba2cd9d8fb050210d19fcda509/docs/openapi/v1.yaml).
+[OpenAPI contract](https://github.com/project-uatu/backend/blob/v0.3.0/docs/openapi/v1.yaml).
 No inline employee totals or live sync indicators are inferred from endpoints
 that do not expose them.
 
 ## Production deployment
+
+This release needs backend `0.3.0` or later. Finish upgrading every backend
+replica first: older ones reject the directory and project requests.
 
 Build with development dependencies installed, then run `yarn start` under
 Node 24 with `dist/`, `server/`, `package.json`, and runtime dependencies present.

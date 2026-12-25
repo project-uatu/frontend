@@ -31,8 +31,8 @@ describe('dashboard', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Alex' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     await waitFor(() => {
-      expect(requests).toContain('/api/persons?limit=25')
-      expect(requests).toContain('/api/persons?limit=25&q=Alex')
+      expect(requests).toContain('/api/persons?include=sources%2Cproject_count&limit=25')
+      expect(requests).toContain('/api/persons?include=sources%2Cproject_count&limit=25&q=Alex')
     })
     expect(await screen.findByText('No tracked employees found for this search.')).toBeVisible()
   })
