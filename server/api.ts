@@ -74,10 +74,12 @@ export function backendApi(config: Config): RequestHandler {
       url.searchParams.set('from', '0001-01-01T00:00:00.000001Z')
       url.searchParams.set('to', '9999-12-31T23:59:59.999999Z')
     }
+    const abandoned = new AbortController()
+    res.on('close', () => abandoned.abort())
     try {
       const upstream = await fetch(url, {
         headers: { Authorization: `Bearer ${config.apiKey}`, Accept: 'application/json' },
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.any([AbortSignal.timeout(10000), abandoned.signal]),
         redirect: 'error',
       })
       if (!upstream.ok) {
@@ -88,6 +90,7 @@ export function backendApi(config: Config): RequestHandler {
       }
       res.json(await upstream.json())
     } catch {
+      if (abandoned.signal.aborted) return
       console.error(JSON.stringify({ event: 'backend_unavailable', requestId: res.locals.requestId }))
       res.status(502).json({ error: { message: 'Contribution service is unavailable' } })
     }

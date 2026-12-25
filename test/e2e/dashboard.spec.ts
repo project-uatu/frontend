@@ -130,6 +130,22 @@ test('an authenticated but unapproved identity cannot access the organization', 
   expect((await page.request.get('/api/persons')).status()).toBe(401)
 })
 
+test('the first paint already uses the chosen appearance', async ({ page }) => {
+  // Without the app script, only what the browser paints before it is left.
+  await page.route('**/assets/*.js', route => route.abort())
+  const canvas = page.locator('html')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  await expect(canvas).toHaveCSS('background-color', 'rgb(16, 23, 36)')
+  await page.evaluate("localStorage.setItem('uatu.appearance', 'light')")
+  await page.reload()
+  await expect(canvas).toHaveCSS('background-color', 'rgb(246, 248, 251)')
+  await page.evaluate("localStorage.setItem('uatu.appearance', 'dark')")
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.reload()
+  await expect(canvas).toHaveCSS('background-color', 'rgb(16, 23, 36)')
+})
+
 test('appearance follows system settings, persists overrides, and renders readable profile labels', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')

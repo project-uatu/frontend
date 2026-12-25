@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { z } from 'zod'
+import type { z } from 'zod/mini'
 import {
   activitySchema, countsSchema, coverageSchema, peopleSchema, personSchema,
   projectsSchema, safeLink, sessionSchema,
