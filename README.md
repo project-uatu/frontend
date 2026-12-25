@@ -7,7 +7,7 @@ form its employee roster.
 
 The dashboard provides organization SSO, searchable and paginated
 employees, individual contribution charts, recorded activity, contributed
-projects, an organization connection map, collection coverage, and collection status. Configured admins can
+projects, organization insights, collection coverage, and collection status. Configured admins can
 onboard tracked employees; other collection administration remains a backend
 operator task.
 
@@ -27,14 +27,19 @@ counts are not commit totals. The same path on two forges is two projects. Each
 row shows up to ten contributors with the most recorded events, and selecting a
 project shows all of them. Collection gaps still apply.
 
-The **Organization map** page visualizes project and contributor connections from
-the combined project list. It is a preview: each page contains up to eight
-projects, and the backend returns at most ten top contributors per project.
-Search and pagination explore the list; selecting a project shows its contributor
-details and can load the full contributor list. The map does not claim to show
-every relationship or provide an organization timeline. A complete timeline and
-relationship aggregate require backend support; the map never fans out into one
-request per person.
+The **Organization insights** page (`/map`) is a table-first dashboard. It combines
+an organization activity timeline, a people/projects relationship matrix, and a
+focused connection map for the selected project. The matrix uses the combined
+project list and is explicitly a preview: each page contains up to eight projects,
+and the backend returns at most ten top contributors per project. Search and
+pagination explore the list; selecting a project shows contributor details and can
+load the full contributor list. A dash in the matrix means the relationship is not
+in the preview, not necessarily zero activity.
+
+The timeline uses simple bars with exact values and coverage states in an
+accompanying table. It requires the organization activity aggregate described in
+backend issue #63; older backends show an unavailable message instead of inventing
+a timeline. The matrix and focused map never fan out into one request per person.
 
 Employee directory rows show source coverage and all-recorded-history project
 counts, loaded with the roster in one request. Employees without any coverage
@@ -190,7 +195,7 @@ unauthenticated fallback.
 The browser suite starts isolated fixture services on loopback ports 4300-4302:
 a signed-token OIDC provider, a backend contract fixture, and the real BFF.
 Only the test fixture uses an in-memory session store. It exercises PKCE,
-OIDC state validation, unauthorized identities, directory and organization-map
+OIDC state validation, unauthorized identities, directory and organization-insights
 navigation, chart rendering, coverage, activity pagination, expiry, backend
 failure, and logout.
 It does not require real provider credentials or contribution data.
@@ -329,7 +334,8 @@ health or expose failure reasons.
 This release needs backend `0.4.0` or later for collection status. Finish
 upgrading every backend replica first: older ones do not provide the job-list
 endpoint. The directory and Projects pages still use the combined endpoints from
-backend 0.3.0.
+backend 0.3.0. The Organization insights timeline additionally requires a backend
+release with the organization activity aggregate described in backend issue #63.
 
 Build with development dependencies installed, then run `yarn start` under
 Node 24 with `dist/`, `server/`, `package.json`, and runtime dependencies present.

@@ -109,6 +109,22 @@ export const jobsSchema = z.object({
     }),
   })),
 })
+const coverageStatus = z.enum(['complete', 'partial', 'unknown', 'unavailable'])
+const coverage = z.object({
+  status: coverageStatus,
+  from: z.iso.datetime({ offset: true }),
+  to: z.iso.datetime({ offset: true }),
+  recorded_through: z.optional(z.iso.datetime({ offset: true })),
+})
+export const organizationActivitySchema = z.object({
+  data: z.array(z.object({
+    start: z.iso.datetime({ offset: true }),
+    end: z.iso.datetime({ offset: true }),
+    count: count,
+    coverage,
+  })),
+  page: z.object({ total: count, coverage }),
+})
 export type OrganizationProject = z.infer<typeof organizationProject>
 export type CollectionJob = z.infer<typeof collectionJobSchema>
 export type Session = z.infer<typeof sessionSchema>

@@ -41,6 +41,12 @@ describe('read-only query boundary', () => {
   it.each(['status=unknown', 'status=running&status=failed', 'person_id=not-a-uuid', 'person_id=', 'limit=101', 'q=Alex'])('rejects invalid job query %s', query => {
     expect(validateQuery('/jobs', new URLSearchParams(query))).toBeDefined()
   })
+  it('accepts organization activity queries', () => {
+    expect(validateQuery('/organization/activity', new URLSearchParams(`${range}&bucket=week`))).toBeUndefined()
+  })
+  it.each(['bucket=year', 'from=2026-01-01T00:00:00Z', 'to=2026-02-01T00:00:00Z', 'from=bad&to=2026-02-01T00:00:00Z', `${range}&bucket=week&limit=25`])('rejects invalid organization activity query %s', query => {
+    expect(validateQuery('/organization/activity', new URLSearchParams(query))).toBeDefined()
+  })
   it.each(['', 'from=2026-01-01', 'from=2026-02-01T00:00:00Z&to=2026-01-01T00:00:00Z',
     'from=2026-02-30T00:00:00Z&to=2026-03-05T00:00:00Z',
     'from=2020-01-01T00:00:00Z&to=2026-01-01T00:00:00Z'])('rejects invalid ranges %s', query => {
