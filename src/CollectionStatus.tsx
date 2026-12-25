@@ -14,7 +14,8 @@ const stages: Record<string, string> = {
 const statuses = ['running', 'queued', 'failed', 'succeeded', 'canceled'] as const
 
 function hasActiveJobs(data: z.infer<typeof jobsSchema>) {
-  return data.data.some(job => job.status === 'queued' || job.status === 'running')
+  // Totals cover every page, not just the rows currently on screen.
+  return data.page.totals.queued > 0 || data.page.totals.running > 0
 }
 
 function formatTime(value: string) {
@@ -84,7 +85,7 @@ export function CollectionJobs({ personId, organization = false }: { personId?: 
       <caption className="sr-only">Latest collection job for each person and source</caption>
       <thead><tr>{organization && <th>Employee</th>}<th>Source</th><th>State</th><th>Details</th><th>Updated</th></tr></thead>
       <tbody>{page.data.map(job => <tr key={job.id}>
-        {organization && <td>{job.display_name ? <a href={`/persons/${job.person_id}`}>{job.display_name}</a> : <span className="muted">{job.person_id}</span>}</td>}
+        {organization && <td><a href={`/persons/${job.person_id}`}>{job.display_name || job.person_id}</a></td>}
         <td>{sourceLabel(job)}</td>
         <td><span className={`job-state ${job.status}`}>{statusLabel(job.status)}</span></td>
         <td>{collectionJobDescription(job)}</td>

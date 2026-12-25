@@ -431,8 +431,9 @@ test('collection status shows progress and refreshes active jobs', async ({ page
   await page.route('**/api/jobs?*', route => {
     calls++
     const finished = calls > 1
-    return route.fulfill({ json: { data: [{ ...job, status: finished ? 'succeeded' : 'running', progress: { stage: 'commits', completed: finished ? 50 : 12, total: 50 } }], page: {
-      has_more: false, totals: { queued: 0, running: finished ? 0 : 1, succeeded: finished ? 1 : 0, failed: 0, canceled: 0 },
+    return route.fulfill({ json: { data: [{ ...job, status: 'succeeded', progress: { stage: 'commits', completed: finished ? 50 : 12, total: 50 } }], page: {
+      has_more: !finished, ...(finished ? {} : { next_cursor: 'next' }),
+      totals: { queued: 0, running: finished ? 0 : 1, succeeded: 1, failed: 0, canceled: 0 },
     } } })
   })
   await page.goto('/')

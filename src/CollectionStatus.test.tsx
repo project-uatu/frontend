@@ -61,6 +61,12 @@ it('filters a person and pages through the job list', async () => {
   expect(await screen.findByText('Completed')).toBeVisible()
 })
 
+it('keeps the profile link when a display name is missing', async () => {
+  respond(() => response([job({ display_name: undefined })]))
+  render(<CollectionJobs organization />)
+  expect(await screen.findByRole('link', { name: alex.id })).toHaveAttribute('href', `/persons/${alex.id}`)
+})
+
 it('requires both progress counts and the organization totals', () => {
   const valid = { data: [job()], page: { has_more: false, totals } }
   expect(jobsSchema.safeParse(valid).success).toBe(true)
