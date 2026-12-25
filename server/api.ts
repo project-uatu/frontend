@@ -8,13 +8,15 @@ const collections: Record<string, string> = {
   '/persons': 'directory',
   '/projects': 'organizationProjects',
   '/projects/contributors': 'projectContributors',
+  '/jobs': 'jobs',
 }
 const values: Record<string, string[]> = {
   include: ['sources', 'project_count', 'sources,project_count'],
   sort: ['contributors', 'events', 'project'],
   order: ['asc', 'desc'],
+  status: ['queued', 'running', 'succeeded', 'failed', 'canceled'],
 }
-const maxLength: Record<string, number> = { cursor: 2048, project: 1000, forge: 253 }
+const maxLength: Record<string, number> = { cursor: 2048, project: 1000, forge: 253, person_id: 36 }
 const timestamp = z.iso.datetime({ offset: true })
 
 export function validateQuery(path: string, query: URLSearchParams): string | undefined {
@@ -23,6 +25,7 @@ export function validateQuery(path: string, query: URLSearchParams): string | un
     directory: ['q', 'include', 'limit', 'cursor'],
     organizationProjects: ['q', 'sort', 'order', 'limit', 'cursor'],
     projectContributors: ['forge', 'project', 'limit', 'cursor'],
+    jobs: ['person_id', 'status', 'limit', 'cursor'],
     person: [],
     activity: ['from', 'to', 'source', 'kind', 'limit', 'cursor'],
     projects: ['from', 'to', 'limit', 'cursor'],
@@ -35,6 +38,8 @@ export function validateQuery(path: string, query: URLSearchParams): string | un
     if (values[key] && !values[key].includes(value)) return 'Unsupported query parameter value'
   }
   if (route === 'projectContributors' && (!query.get('forge') || !query.get('project'))) return 'Provide a forge and a project'
+  const personId = query.get('person_id')
+  if (route === 'jobs' && query.has('person_id') && (!personId || !new RegExp(`^${uuid}$`, 'i').test(personId))) return 'Invalid person ID'
   const limit = query.get('limit')
   if (limit !== null && (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > (collections[path] ? 100 : 500))) {
     return 'Invalid page size'

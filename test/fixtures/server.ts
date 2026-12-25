@@ -170,6 +170,24 @@ const projects = [
     { id: sam.id, display_name: 'Sam Chen', event_count: 1 },
   ] },
 ]
+const jobs = [
+  { id: '00000000-0000-4000-8000-000000000011', person_id: personId, source: 'github_history', status: 'running', attempts: 1, max_attempts: 10, created_at: now, updated_at: now, forge: 'github.com', display_name: person.display_name, scan_mode: 'backfill', progress: { stage: 'contributions' } },
+  { id: '00000000-0000-4000-8000-000000000012', person_id: personId, source: 'github_commits', status: 'queued', attempts: 2, max_attempts: 10, created_at: now, updated_at: now, forge: 'github.com', display_name: person.display_name, scan_mode: 'backfill', next_attempt_at: new Date(Date.now() + 60000).toISOString(), waiting_for: 'retry' },
+  { id: '00000000-0000-4000-8000-000000000013', person_id: sam.id, source: 'github_history', status: 'succeeded', attempts: 1, max_attempts: 10, created_at: now, updated_at: now, forge: 'github.com', display_name: sam.display_name, scan_mode: 'backfill' },
+  { id: '00000000-0000-4000-8000-000000000014', person_id: sam.id, source: 'github_commits', status: 'failed', attempts: 10, max_attempts: 10, created_at: now, updated_at: now, forge: 'github.com', display_name: sam.display_name, scan_mode: 'backfill', progress: { stage: 'commits', completed: 12, total: 50 } },
+]
+backend.get('/v1/jobs', (req, res) => {
+  const personId = String(req.query.person_id ?? '')
+  const status = String(req.query.status ?? '')
+  const matching = jobs.filter(job => (!personId || job.person_id === personId) && (!status || job.status === status))
+  const totals: Record<string, number> = { queued: 0, running: 0, succeeded: 0, failed: 0, canceled: 0 }
+  for (const job of matching) totals[job.status] = (totals[job.status] ?? 0) + 1
+  const start = Number(req.query.cursor ?? 0) || 0
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit ?? 50) || 50))
+  const data = matching.slice(start, start + limit)
+  const hasMore = start + limit < matching.length
+  res.json({ data, page: { has_more: hasMore, ...(hasMore && { next_cursor: String(start + limit) }), totals } })
+})
 backend.get('/v1/projects', (req, res) => {
   const search = String(req.query.q ?? '').toLowerCase()
   const direction = req.query.order === 'asc' ? 1 : -1

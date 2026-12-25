@@ -12,6 +12,7 @@ import ChartBoundary from './ChartBoundary'
 import { forgeLabels, readableLabel } from './labels'
 import { AppearanceControl } from './Theme'
 import ProjectsDirectory from './ProjectsDirectory'
+import { CollectionStatusPage, PersonCollection } from './CollectionStatus'
 import { DateFilter } from './DateFilter'
 import AddEmployee from './AddEmployee'
 import EmployeeTable from './EmployeeTable'
@@ -216,11 +217,11 @@ function Person({ id }: { id: string }) {
           </div>
         </div>
         <nav className="profile-nav" aria-label="Profile sections">
-          <a href="#contribution-history">History</a><a href="#contributed-projects">Projects</a><a href="#recorded-activity">Activity</a>
+          <a href="#collection-status">Collection</a><a href="#contribution-history">History</a><a href="#contributed-projects">Projects</a><a href="#recorded-activity">Activity</a>
         </nav>
       </>}</Result>
     </section>
-    {profile.result.status === 'ready' && <ProfileData id={id} />}
+    {profile.result.status === 'ready' && <><PersonCollection id={id} /><ProfileData id={id} /></>}
   </>
 }
 
@@ -248,7 +249,7 @@ function Authenticated({ session, signOut }: { session: Session; signOut: () => 
     if (visit > 0) main.current?.focus({ preventScroll: true })
   }, [visit])
   const match = /^\/persons\/([0-9a-f-]{36})$/i.exec(path)
-  const pageName = path === '/' ? 'Employees' : path === '/profile' ? 'Profile' : path === '/projects' ? 'Projects' : match ? 'Contributor profile' : 'Page not found'
+  const pageName = path === '/' ? 'Employees' : path === '/profile' ? 'Profile' : path === '/projects' ? 'Projects' : path === '/status' ? 'Collection status' : match ? 'Contributor profile' : 'Page not found'
   return <>
     <header className="app-header"><a className="brand" href="/"><span className="brand-mark" aria-hidden="true">u</span>uatu</a>
       <div className="account">
@@ -262,11 +263,12 @@ function Authenticated({ session, signOut }: { session: Session; signOut: () => 
     </header>
     <aside className="sidebar" aria-label="Main navigation">
       <nav><a className="nav-link" href="/" aria-current={path === '/' ? 'page' : undefined}><svg aria-hidden="true" className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M17 15a5 5 0 0 1 4 5" /></svg>Employees</a>
-        <a className="nav-link" href="/projects" aria-current={path === '/projects' ? 'page' : undefined}><svg aria-hidden="true" className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 7h7l2-3h9v16H3z" /></svg>Projects</a></nav>
+        <a className="nav-link" href="/projects" aria-current={path === '/projects' ? 'page' : undefined}><svg aria-hidden="true" className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 7h7l2-3h9v16H3z" /></svg>Projects</a>
+        <a className="nav-link" href="/status" aria-current={path === '/status' ? 'page' : undefined}><svg aria-hidden="true" className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 12h4l2-7 4 14 2-7h4" /></svg>Collection status</a></nav>
     </aside>
     <main className="dashboard" key={visit} ref={main} tabIndex={-1} aria-label={pageName}>
       {error && <p role="alert">{error}</p>}
-      {path === '/' ? <Directory session={session} /> : path === '/profile' ? <AccountProfile session={session} /> : path === '/projects' ? <ProjectsDirectory /> : match ? <Person id={match[1]} /> : <NotFound />}
+      {path === '/' ? <Directory session={session} /> : path === '/profile' ? <AccountProfile session={session} /> : path === '/projects' ? <ProjectsDirectory /> : path === '/status' ? <CollectionStatusPage /> : match ? <Person id={match[1]} /> : <NotFound />}
     </main>
   </>
 }

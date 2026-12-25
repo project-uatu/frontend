@@ -80,7 +80,37 @@ export const organizationProjectsSchema = z.object({
   page: z.intersection(page, z.object({ total: count })),
 })
 export const projectContributorsSchema = z.object({ data: z.array(contributor), page })
+const jobProgress = z.object({
+  stage: z.enum(['account', 'contributions', 'releases', 'contribution_counts', 'commits']),
+  completed: z.optional(count),
+  total: z.optional(count),
+}).check(z.refine(value => (value.completed === undefined) === (value.total === undefined), 'Progress needs both counts'))
+export const collectionJobSchema = z.object({
+  id: z.uuid(),
+  person_id: z.uuid(),
+  source: z.string(),
+  status: z.enum(['queued', 'running', 'succeeded', 'failed', 'canceled']),
+  attempts: z.int().check(z.nonnegative()),
+  max_attempts: z.int().check(z.nonnegative()),
+  created_at: z.iso.datetime({ offset: true }),
+  updated_at: z.iso.datetime({ offset: true }),
+  forge: z.optional(z.string()),
+  display_name: z.optional(z.string()),
+  scan_mode: z.optional(z.enum(['backfill', 'incremental'])),
+  next_attempt_at: z.optional(z.iso.datetime({ offset: true })),
+  waiting_for: z.optional(z.enum(['retry', 'rate_limit'])),
+  progress: z.optional(jobProgress),
+})
+export const jobsSchema = z.object({
+  data: z.array(collectionJobSchema),
+  page: z.intersection(page, z.object({
+    totals: z.object({
+      queued: count, running: count, succeeded: count, failed: count, canceled: count,
+    }),
+  })),
+})
 export type OrganizationProject = z.infer<typeof organizationProject>
+export type CollectionJob = z.infer<typeof collectionJobSchema>
 export type Session = z.infer<typeof sessionSchema>
 export type Count = z.infer<typeof countsSchema>['data'][number]
 

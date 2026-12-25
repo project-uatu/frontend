@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { z } from 'zod/mini'
-import { clearResources, useResource } from './useResource'
+import { clearResources, useLiveResource, useResource } from './useResource'
 
 const schema = z.object({ value: z.string() })
 let fetches: string[]
@@ -68,6 +68,26 @@ it('shows cached pages without a loading state and keeps the previous page meanw
   expect(result.current.result).toEqual({ status: 'ready', data: { value: '/api/a 1' } })
   await act(async () => {})
   expect(fetches).toHaveLength(2)
+})
+
+it('polls active resources and stops when they finish', async () => {
+  const liveSchema = z.object({ active: z.boolean() })
+  let calls = 0
+  let release = (_response: Response) => {}
+  vi.stubGlobal('fetch', vi.fn(() => {
+    calls++
+    if (calls === 1) return new Promise<Response>(resolve => { release = resolve })
+    return Promise.resolve(Response.json({ active: false }))
+  }))
+  const isActive = (data: { active: boolean }) => data.active
+  const hook = renderHook(() => useLiveResource('/api/live', liveSchema, isActive, 500))
+  await waitFor(() => expect(calls).toBe(1))
+  act(() => { release(Response.json({ active: true })) })
+  await waitFor(() => expect(hook.result.current.result).toEqual({ status: 'ready', data: { active: true } }))
+  await waitFor(() => expect(calls).toBe(2), { timeout: 1000 })
+  await waitFor(() => expect(hook.result.current.result).toEqual({ status: 'ready', data: { active: false } }))
+  await new Promise(done => setTimeout(done, 50))
+  expect(calls).toBe(2)
 })
 
 it('does not reuse failures', async () => {

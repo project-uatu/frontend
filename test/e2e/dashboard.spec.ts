@@ -92,6 +92,8 @@ test('OIDC login, projects directory, directory search and pagination, profile, 
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByRole('link', { name: 'Alex Rivera' }).click()
   await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Collection status', exact: true })).toBeVisible()
+  await expect(page.getByText(/Retrying/)).toBeVisible()
   const coverageButton = page.getByRole('button', { name: 'Collection coverage Incomplete collection' })
   await expect(coverageButton).toBeVisible()
   await expect(page.getByText('Gap: Repository scan limit reached')).toBeHidden()
@@ -417,6 +419,30 @@ test.describe('profile charts', () => {
     await expect(page.getByRole('main', { name: 'Employees' })).toBeFocused()
     await expect(page.getByRole('main', { name: 'Employees' })).toHaveCSS('outline-style', 'none')
   })
+
+test('collection status shows progress and refreshes active jobs', async ({ page }) => {
+  const job = {
+    id: '00000000-0000-4000-8000-000000000011', person_id: '00000000-0000-4000-8000-000000000001',
+    source: 'github_commits', status: 'running', attempts: 1, max_attempts: 10,
+    created_at: '2026-12-25T20:00:00Z', updated_at: '2026-12-25T20:00:00Z', forge: 'github.com',
+    display_name: 'Alex Rivera', scan_mode: 'backfill', progress: { stage: 'commits', completed: 12, total: 50 },
+  }
+  let calls = 0
+  await page.route('**/api/jobs?*', route => {
+    calls++
+    const finished = calls > 1
+    return route.fulfill({ json: { data: [{ ...job, status: 'succeeded', progress: { stage: 'commits', completed: finished ? 50 : 12, total: 50 } }], page: {
+      has_more: !finished, ...(finished ? {} : { next_cursor: 'next' }),
+      totals: { queued: 0, running: finished ? 0 : 1, succeeded: 1, failed: 0, canceled: 0 },
+    } } })
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Collection status', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Collection status', exact: true })).toBeVisible()
+  await expect(page.getByText(/12 of 50 repositories/)).toBeVisible()
+  await expect.poll(() => calls, { timeout: 7000 }).toBe(2)
+  await expect(page.getByText(/Finished · Commits: 50 of 50 repositories/)).toBeVisible()
+})
 
   test('recovers from a missing chart chunk with a single reload', async ({ page }) => {
     await page.goto('/')

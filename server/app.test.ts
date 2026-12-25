@@ -254,6 +254,19 @@ describe('BFF session boundary', () => {
     }
     expect(upstream).toHaveBeenCalledTimes(2)
   })
+  it('forwards the collection job list with its filters', async () => {
+    const { base } = await start()
+    const authenticated = await login(base)
+    const originalFetch = globalThis.fetch
+    const upstream = vi.fn(async (_url: URL) => Response.json({ data: [], page: { has_more: false, totals: {} } }))
+    vi.stubGlobal('fetch', upstream)
+    const response = await originalFetch(`${base}/api/jobs?person_id=00000000-0000-4000-8000-000000000001&status=running&limit=25`, { headers: { Cookie: authenticated } })
+    expect(response.status).toBe(200)
+    expect(upstream.mock.calls[0][0].pathname).toBe('/v1/jobs')
+    expect(upstream.mock.calls[0][0].searchParams.get('person_id')).toBe('00000000-0000-4000-8000-000000000001')
+    expect(upstream.mock.calls[0][0].searchParams.get('status')).toBe('running')
+    expect((await originalFetch(`${base}/api/jobs/00000000-0000-4000-8000-000000000001`, { headers: { Cookie: authenticated } })).status).toBe(404)
+  })
   it('cancels the backend request when the browser leaves', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { base } = await start()
