@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { z } from 'zod/mini'
 import { ApiError, get } from './api'
 
@@ -68,9 +68,27 @@ export function useResource<T>(url: string, schema: z.ZodMiniType<T>) {
     )
     return () => controller.abort()
   }, [url, schema, attempt])
+  const retry = useCallback(() => {
+    // A manual refresh and a poll must not reuse the response they are refreshing.
+    resources.delete(url)
+    setAttempt(value => value + 1)
+  }, [url])
   return {
     result: state.value,
     previous: state.value.status === 'ready' ? state.value.data : state.previous,
-    retry: () => setAttempt(value => value + 1),
+    retry,
   }
+}
+
+// Polls only while the caller says there is active work. The current page stays
+// visible while a refresh is in flight; an error stops polling until Retry.
+export function useLiveResource<T>(url: string, schema: z.ZodMiniType<T>, isActive: (data: T) => boolean, interval = 5000) {
+  const resource = useResource(url, schema)
+  const data = resource.result.status === 'ready' ? resource.result.data : undefined
+  useEffect(() => {
+    if (!data || !isActive(data)) return
+    const timer = window.setInterval(resource.retry, interval)
+    return () => window.clearInterval(timer)
+  }, [data, isActive, interval, resource.retry])
+  return resource
 }

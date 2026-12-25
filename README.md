@@ -7,8 +7,9 @@ form its employee roster.
 
 The dashboard provides organization SSO, searchable and paginated
 employees, individual contribution charts, recorded activity, contributed
-projects, and collection coverage. Configured admins can onboard tracked
-employees; other collection administration remains a backend operator task.
+projects, collection coverage, and collection status. Configured admins can
+onboard tracked employees; other collection administration remains a backend
+operator task.
 
 Profile projects and activity default to all recorded history and have independent
 custom date filters. Activity initially includes all event types. Contribution
@@ -30,6 +31,14 @@ Employee directory rows show source coverage and all-recorded-history project
 counts, loaded with the roster in one request. Employees without any coverage
 show "Not collected" instead of zero projects. Profile history groups
 period/metric controls above the daily heatmap; the smaller daily trend and expandable data notes provide supporting detail.
+
+Employee profiles include a **Collection status** section, and the **Collection
+status** page shows the latest job for every person and source. It refreshes every
+five seconds while a job is queued or running. Queued jobs can be waiting for a
+collector; the page does not claim to show collector health. Progress and waiting
+reasons come from backend 0.4.0 or later. Failure reasons and repository names
+are not exposed. Counts are jobs, not people, because a person can have one job
+per source.
 
 ## Architecture
 
@@ -235,7 +244,7 @@ export GITHUB_TOKEN
 docker run --rm --network uatu-frontend-integration \
   --env UATU_DATABASE_URL='postgres://uatu:local-only@uatu-frontend-integration-db:5432/uatu?sslmode=disable' \
   --env UATU_FORGES=github.com --env GITHUB_TOKEN \
-  ghcr.io/project-uatu/backend:0.3.0 collect <github-login>
+  ghcr.io/project-uatu/backend:0.4.0 collect <github-login>
 unset GITHUB_TOKEN
 ```
 
@@ -301,14 +310,16 @@ Project counts represent recorded events, not commits alone. Coverage gaps and
 missing data remain visible rather than being presented as inactivity.
 
 Browser response schemas follow the backend
-[OpenAPI contract](https://github.com/project-uatu/backend/blob/v0.3.0/docs/openapi/v1.yaml).
-No inline employee totals or live sync indicators are inferred from endpoints
-that do not expose them.
+[OpenAPI contract](https://github.com/project-uatu/backend/blob/v0.4.0/docs/openapi/v1.yaml).
+Collection status uses only the job-list endpoint; it does not infer collector
+health or expose failure reasons.
 
 ## Production deployment
 
-This release needs backend `0.3.0` or later. Finish upgrading every backend
-replica first: older ones reject the directory and project requests.
+This release needs backend `0.4.0` or later for collection status. Finish
+upgrading every backend replica first: older ones do not provide the job-list
+endpoint. The directory and Projects pages still use the combined endpoints from
+backend 0.3.0.
 
 Build with development dependencies installed, then run `yarn start` under
 Node 24 with `dist/`, `server/`, `package.json`, and runtime dependencies present.

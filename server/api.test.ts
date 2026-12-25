@@ -35,6 +35,12 @@ describe('read-only query boundary', () => {
   ])('rejects unsupported query %s?%s', (path, query) => {
     expect(validateQuery(path, new URLSearchParams(query))).toBeDefined()
   })
+  it('accepts a bounded collection job query', () => {
+    expect(validateQuery('/jobs', new URLSearchParams(`person_id=${person.slice(9)}&status=running&limit=100&cursor=abc`))).toBeUndefined()
+  })
+  it.each(['status=unknown', 'status=running&status=failed', 'person_id=not-a-uuid', 'person_id=', 'limit=101', 'q=Alex'])('rejects invalid job query %s', query => {
+    expect(validateQuery('/jobs', new URLSearchParams(query))).toBeDefined()
+  })
   it.each(['', 'from=2026-01-01', 'from=2026-02-01T00:00:00Z&to=2026-01-01T00:00:00Z',
     'from=2026-02-30T00:00:00Z&to=2026-03-05T00:00:00Z',
     'from=2020-01-01T00:00:00Z&to=2026-01-01T00:00:00Z'])('rejects invalid ranges %s', query => {
