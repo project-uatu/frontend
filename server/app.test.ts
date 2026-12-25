@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import type { Server } from 'node:http'
+import type { Server, ServerResponse } from 'node:http'
 import session from 'express-session'
 import { z } from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -253,6 +253,46 @@ describe('BFF session boundary', () => {
       expect((await request(unknown)).status).toBe(404)
     }
     expect(upstream).toHaveBeenCalledTimes(2)
+  })
+  it('cancels the backend request when the browser leaves', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { base } = await start()
+    const authenticated = await login(base)
+    const originalFetch = globalThis.fetch
+    const upstream = vi.fn((_url: URL, options: RequestInit) => new Promise<Response>((_done, reject) => {
+      options.signal?.addEventListener('abort', () => reject(new Error('Aborted')))
+    }))
+    vi.stubGlobal('fetch', upstream)
+    const browser = new AbortController()
+    const request = originalFetch(`${base}/api/projects`, { headers: { Cookie: authenticated }, signal: browser.signal })
+    await vi.waitFor(() => expect(upstream).toHaveBeenCalled())
+    expect(upstream.mock.calls[0][1].signal?.aborted).toBe(false)
+    browser.abort()
+    await expect(request).rejects.toThrow()
+    await vi.waitFor(() => expect(upstream.mock.calls[0][1].signal?.aborted).toBe(true))
+    await new Promise(done => setImmediate(done))
+    expect(errors).not.toHaveBeenCalled()
+  })
+  it('does not start a backend request when the browser left during the session lookup', async () => {
+    const store = new session.MemoryStore()
+    const { base } = await start('reader', store)
+    const authenticated = await login(base)
+    const originalFetch = globalThis.fetch
+    const upstream = vi.fn(async () => Response.json({ data: [], page: { has_more: false } }))
+    vi.stubGlobal('fetch', upstream)
+    const lookup = store.get.bind(store)
+    let release = () => {}
+    const waiting = vi.spyOn(store, 'get').mockImplementation((id, callback) => { release = () => lookup(id, callback) })
+    const left = new Promise(done => servers[0].once('request', (_req, res: ServerResponse) => res.once('close', done)))
+    const browser = new AbortController()
+    const request = originalFetch(`${base}/api/projects`, { headers: { Cookie: authenticated }, signal: browser.signal })
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalled())
+    browser.abort()
+    await expect(request).rejects.toThrow()
+    await left
+    release()
+    await new Promise(done => setTimeout(done, 50))
+    expect(upstream).not.toHaveBeenCalled()
   })
   it('redacts backend failures and never follows redirects', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})

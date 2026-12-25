@@ -330,7 +330,9 @@ Otherwise leave it false. Secure cookies require the browser to use HTTPS.
 
 `yarn build` writes Brotli and gzip copies of the hashed files in `dist/assets`.
 The BFF serves the copy the browser supports and marks assets as immutable for a
-year; `index.html` is always revalidated. A proxy in front does not need to
+year; `index.html` and `theme.js` are always revalidated. `theme.js` sets light or
+dark before the first paint and must stay a separate file, because the content
+security policy blocks inline scripts. A proxy in front does not need to
 compress or cache assets, but must preserve `Accept-Encoding`, `Vary` and
 `Cache-Control`.
 

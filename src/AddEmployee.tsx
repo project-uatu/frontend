@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { z } from 'zod'
+import { z } from 'zod/mini'
 import type { Session } from './api'
 import { clearResources } from './useResource'
 
@@ -39,7 +39,7 @@ export default function AddEmployee({ session }: { session: Session }) {
           }
           setCreated(createdSchema.parse(await response.json()))
         } catch (error) {
-          setError(error instanceof Error && !(error instanceof z.ZodError) ? error.message : 'Onboarding could not be confirmed. Check the directory before trying again.')
+          setError(error instanceof Error && !(error instanceof z.core.$ZodError) ? error.message : 'Onboarding could not be confirmed. Check the directory before trying again.')
         } finally {
           // The employee may have been added even if the response was lost.
           clearResources()

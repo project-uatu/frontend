@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import type { z } from 'zod/mini'
 import type { peopleSchema } from './api'
 import { readableLabel } from './labels'
 import { initials } from './identity'

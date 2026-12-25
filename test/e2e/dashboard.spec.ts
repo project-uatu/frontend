@@ -72,7 +72,12 @@ test('OIDC login, projects directory, directory search and pagination, profile, 
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page.getByText('another/project', { exact: true })).toBeHidden()
   await page.getByRole('button', { name: 'example/project', exact: true }).click()
-  await projectDialog.getByRole('link', { name: /Alex Rivera/ }).click()
+  const contributorLink = projectDialog.getByRole('link', { name: /Alex Rivera/ })
+  await contributorLink.hover()
+  await expect(contributorLink.locator('.person-name')).toHaveCSS('text-decoration-line', 'underline')
+  await expect(contributorLink).toHaveCSS('text-decoration-line', 'none')
+  await expect(contributorLink.locator('small')).toHaveCSS('text-decoration-line', 'none')
+  await contributorLink.click()
   await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
   await page.getByRole('link', { name: 'Back to employees' }).click()
   await expect(page.getByRole('link', { name: 'Alex Rivera' })).toBeVisible()
@@ -132,6 +137,22 @@ test('an authenticated but unapproved identity cannot access the organization', 
   await page.getByRole('button', { name: 'Continue as outsider' }).click()
   await expect(page.getByRole('alert')).toContainText('not authorized')
   expect((await page.request.get('/api/persons')).status()).toBe(401)
+})
+
+test('the first paint already uses the chosen appearance', async ({ page }) => {
+  // Without the app script, only what the browser paints before it is left.
+  await page.route('**/assets/*.js', route => route.abort())
+  const canvas = page.locator('html')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  await expect(canvas).toHaveCSS('background-color', 'rgb(16, 23, 36)')
+  await page.evaluate("localStorage.setItem('uatu.appearance', 'light')")
+  await page.reload()
+  await expect(canvas).toHaveCSS('background-color', 'rgb(246, 248, 251)')
+  await page.evaluate("localStorage.setItem('uatu.appearance', 'dark')")
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.reload()
+  await expect(canvas).toHaveCSS('background-color', 'rgb(16, 23, 36)')
 })
 
 test('appearance follows system settings, persists overrides, and renders readable profile labels', async ({ page }) => {

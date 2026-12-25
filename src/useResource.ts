@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { z } from 'zod'
+import type { z } from 'zod/mini'
 import { ApiError, get } from './api'
 
 export type Resource<T> =
@@ -19,7 +19,7 @@ export function clearResources() {
   resources.clear()
 }
 
-function cached<T>(url: string, schema: z.ZodType<T>): Resource<T> | undefined {
+function cached<T>(url: string, schema: z.ZodMiniType<T>): Resource<T> | undefined {
   const entry = resources.get(url)
   if (!entry || entry.schema !== schema || Date.now() - entry.loadedAt >= maxAge) return undefined
   return { status: 'ready', data: entry.data as T }
@@ -33,7 +33,7 @@ function remember(url: string, schema: unknown, data: unknown) {
   if (resources.size > maxEntries) resources.delete(resources.keys().next().value!)
 }
 
-export function useResource<T>(url: string, schema: z.ZodType<T>) {
+export function useResource<T>(url: string, schema: z.ZodMiniType<T>) {
   const [attempt, setAttempt] = useState(0)
   const [stored, setState] = useState(() => ({
     url, attempt, value: cached(url, schema) ?? { status: 'loading' } as Resource<T>, previous: undefined as T | undefined,

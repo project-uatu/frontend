@@ -1,36 +1,37 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
-const page = z.object({ has_more: z.boolean(), next_cursor: z.string().optional() })
-  .refine(value => !value.has_more || Boolean(value.next_cursor), 'Missing continuation cursor')
+const count = z.int().check(z.nonnegative())
+const page = z.object({ has_more: z.boolean(), next_cursor: z.optional(z.string()) })
+  .check(z.refine(value => !value.has_more || Boolean(value.next_cursor), 'Missing continuation cursor'))
 const person = z.object({
   id: z.uuid(),
-  display_name: z.string().optional(),
+  display_name: z.optional(z.string()),
   created_at: z.iso.datetime({ offset: true }),
 })
 const source = z.object({
   source: z.string(),
   status: z.enum(['complete', 'partial']),
-  gap_count: z.number().int().nonnegative(),
+  gap_count: count,
   recorded_at: z.iso.datetime({ offset: true }),
-  from: z.string().optional(),
-  to: z.string().optional(),
+  from: z.optional(z.string()),
+  to: z.optional(z.string()),
 })
 export const sessionSchema = z.object({
-  user: z.object({ name: z.string(), canManageEmployees: z.boolean().default(false) }),
+  user: z.object({ name: z.string(), canManageEmployees: z._default(z.boolean(), false) }),
   csrf: z.string(),
 })
 export const peopleSchema = z.object({
-  data: z.array(person.extend({ sources: z.array(source), project_count: z.number().int().nonnegative() })),
+  data: z.array(z.extend(person, { sources: z.array(source), project_count: count })),
   page,
 })
-export const personSchema = z.object({ data: person.extend({ sources: z.array(source) }) })
+export const personSchema = z.object({ data: z.extend(person, { sources: z.array(source) }) })
 export const countsSchema = z.object({
   data: z.array(z.object({
     forge_instance_id: z.uuid(),
     date: z.iso.datetime({ offset: true }),
     metric: z.string(),
-    kind: z.string().optional(),
-    value: z.number().int().nonnegative(),
+    kind: z.optional(z.string()),
+    value: count,
     observed_at: z.iso.datetime({ offset: true }),
   })),
 })
@@ -41,7 +42,7 @@ export const coverageSchema = z.object({
     from: z.iso.datetime({ offset: true }),
     to: z.iso.datetime({ offset: true }),
     status: z.string(),
-    gap_reason: z.string().optional(),
+    gap_reason: z.optional(z.string()),
     scope: z.string(),
     recorded_at: z.iso.datetime({ offset: true }),
   })),
@@ -59,24 +60,24 @@ export const activitySchema = z.object({
   page,
 })
 export const projectsSchema = z.object({
-  data: z.array(z.object({ project: z.string(), count: z.number().int().nonnegative() })),
+  data: z.array(z.object({ project: z.string(), count })),
   page,
 })
 const contributor = z.object({
   id: z.uuid(),
-  display_name: z.string().optional(),
-  event_count: z.number().int().nonnegative(),
+  display_name: z.optional(z.string()),
+  event_count: count,
 })
 const organizationProject = z.object({
   forge: z.string(),
   project: z.string(),
-  event_count: z.number().int().nonnegative(),
-  contributor_count: z.number().int().nonnegative(),
+  event_count: count,
+  contributor_count: count,
   contributors: z.array(contributor),
 })
 export const organizationProjectsSchema = z.object({
   data: z.array(organizationProject),
-  page: page.and(z.object({ total: z.number().int().nonnegative() })),
+  page: z.intersection(page, z.object({ total: count })),
 })
 export const projectContributorsSchema = z.object({ data: z.array(contributor), page })
 export type OrganizationProject = z.infer<typeof organizationProject>
@@ -91,7 +92,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function get<T>(url: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
+export async function get<T>(url: string, schema: z.ZodMiniType<T>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal, headers: { Accept: 'application/json' } })
   if (!response.ok) {
     if (response.status === 401) window.dispatchEvent(new Event('session-expired'))
