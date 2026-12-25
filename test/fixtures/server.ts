@@ -197,6 +197,11 @@ backend.get('/v1/projects', (req, res) => {
       : req.query.sort === 'events' ? a.event_count - b.event_count : a.contributor_count - b.contributor_count))
   res.json({ data, page: { has_more: false, total: data.length } })
 })
+backend.get('/v1/projects/contributors', (req, res) => {
+  const project = projects.find(item => item.forge === req.query.forge && item.project === req.query.project)
+  if (!project) { res.sendStatus(404); return }
+  res.json({ data: project.contributors, page: { has_more: false } })
+})
 backend.get(`/v1/persons/${personId}`, (_req, res) => res.json({
   data: { ...person, sources: [source] },
 }))

@@ -11,11 +11,11 @@ import { useResource } from './useResource'
 const pageSize = 25
 type Sort = 'project' | 'contributors' | 'events'
 
-function ContributorList({ contributors }: { contributors: OrganizationProject['contributors'] }) {
+export function ContributorList({ contributors }: { contributors: OrganizationProject['contributors'] }) {
   return <ul className="project-people">{contributors.map(person => <li key={person.id}><a className="person-link" href={`/persons/${person.id}`}><span className="avatar" aria-hidden="true">{initials(person.display_name || '?')}</span><span><span className="person-name">{person.display_name || person.id}</span><small>{person.event_count.toLocaleString()} recorded {person.event_count === 1 ? 'event' : 'events'}</small></span></a></li>)}</ul>
 }
 
-function AllContributors({ project }: { project: OrganizationProject }) {
+export function AllContributors({ project }: { project: OrganizationProject }) {
   const [cursors, setCursors] = useState<string[]>([])
   const params = new URLSearchParams({ forge: project.forge, project: project.project, limit: String(pageSize) })
   if (cursors.length) params.set('cursor', cursors[cursors.length - 1])

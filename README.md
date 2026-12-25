@@ -7,7 +7,7 @@ form its employee roster.
 
 The dashboard provides organization SSO, searchable and paginated
 employees, individual contribution charts, recorded activity, contributed
-projects, collection coverage, and collection status. Configured admins can
+projects, an organization connection map, collection coverage, and collection status. Configured admins can
 onboard tracked employees; other collection administration remains a backend
 operator task.
 
@@ -26,6 +26,15 @@ whatever the roster size. An event shared by several employees counts once per p
 counts are not commit totals. The same path on two forges is two projects. Each
 row shows up to ten contributors with the most recorded events, and selecting a
 project shows all of them. Collection gaps still apply.
+
+The **Organization map** page visualizes project and contributor connections from
+the combined project list. It is a preview: each page contains up to eight
+projects, and the backend returns at most ten top contributors per project.
+Search and pagination explore the list; selecting a project shows its contributor
+details and can load the full contributor list. The map does not claim to show
+every relationship or provide an organization timeline. A complete timeline and
+relationship aggregate require backend support; the map never fans out into one
+request per person.
 
 Employee directory rows show source coverage and all-recorded-history project
 counts, loaded with the roster in one request. Employees without any coverage
@@ -181,8 +190,9 @@ unauthenticated fallback.
 The browser suite starts isolated fixture services on loopback ports 4300-4302:
 a signed-token OIDC provider, a backend contract fixture, and the real BFF.
 Only the test fixture uses an in-memory session store. It exercises PKCE,
-OIDC state validation, unauthorized identities, directory navigation, chart
-rendering, coverage, activity pagination, expiry, backend failure, and logout.
+OIDC state validation, unauthorized identities, directory and organization-map
+navigation, chart rendering, coverage, activity pagination, expiry, backend
+failure, and logout.
 It does not require real provider credentials or contribution data.
 
 PostgreSQL persistence tests run when `UATU_TEST_SESSION_DATABASE_URL` points to
