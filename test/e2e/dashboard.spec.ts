@@ -206,6 +206,75 @@ test.describe('profile charts', () => {
     await expect(projects.locator('canvas')).toBeVisible()
   })
 
+  test('moves between pages without reloading and restores the previous view', async ({ page }) => {
+    const people = Array.from({ length: 25 }, (_, index) => ({ id: `00000000-0000-4000-8000-0000000001${index + 10}`, display_name: `Person ${index}`, event_count: 1 }))
+    await page.route('**/api/projects?*', route => {
+      const params = new URL(route.request().url()).searchParams
+      const name = `${params.get('sort')}-${params.get('cursor') ?? 'first'}`
+      return route.fulfill({ json: {
+        data: people.map((person, index) => ({ forge: 'github.com', project: `${name}/${index}`, event_count: 1, contributor_count: 1,
+          contributors: [index === 24 ? { id: '00000000-0000-4000-8000-000000000001', display_name: 'Alex Rivera', event_count: 1 } : person] })),
+        page: params.has('cursor') ? { has_more: false, total: 50 } : { has_more: true, next_cursor: 'second', total: 50 },
+      } })
+    })
+    const menu = page.getByRole('complementary', { name: 'Main navigation' })
+    let documents = 0
+    let api: string[] = []
+    page.on('request', request => {
+      if (request.isNavigationRequest()) documents++
+      if (request.url().includes('/api/')) api.push(request.url())
+    })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Alex Rivera' })).toBeVisible()
+    await expect(page).toHaveTitle('Employees - Uatu')
+    await menu.getByRole('link', { name: 'Projects', exact: true }).click()
+    await expect(page.getByText('contributors-first/0', { exact: true })).toBeVisible()
+    await expect(page).toHaveTitle('Projects - Uatu')
+    await expect(page.getByRole('main', { name: 'Projects' })).toBeFocused()
+    await page.getByRole('searchbox').fill('alex')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await page.getByRole('button', { name: 'Recorded events', exact: true }).click()
+    await expect(page.getByText('events-first/0', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(page.getByText('events-second/0', { exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Alex Rivera' }).scrollIntoViewIfNeeded()
+    const position = await page.evaluate<number>('window.scrollY')
+    expect(position).toBeGreaterThan(300)
+    await page.getByRole('link', { name: 'Alex Rivera' }).click()
+    await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+    await expect(page).toHaveTitle('Alex Rivera - Uatu')
+    expect(await page.evaluate<number>('window.scrollY')).toBe(0)
+    await page.getByLabel('Contribution metric', { exact: true }).selectOption('reviews')
+    await page.getByRole('navigation', { name: 'Profile sections' }).getByRole('link', { name: 'Activity' }).click()
+    await expect(page).toHaveURL(/#recorded-activity$/)
+    await expect(page.getByLabel('Contribution metric', { exact: true })).toHaveValue('reviews')
+    await page.goBack()
+    await expect(page).not.toHaveURL(/#/)
+    await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
+
+    api = []
+    await page.goBack()
+    await expect(page.getByText('events-second/0', { exact: true })).toBeVisible()
+    await expect(page.getByText('Page 2 of 2')).toBeVisible()
+    await expect(page.getByRole('searchbox')).toHaveValue('alex')
+    await expect.poll(() => page.evaluate<number>('window.scrollY')).toBeGreaterThan(position - 50)
+    expect(api).toEqual([])
+    await page.goForward()
+    await expect(page.getByLabel('Contribution metric', { exact: true })).toHaveValue('reviews')
+    expect(documents).toBe(1)
+
+    await menu.getByRole('link', { name: 'Projects', exact: true }).click()
+    await expect(page.getByRole('searchbox')).toHaveValue('')
+    await expect(page.getByText('contributors-first/0', { exact: true })).toBeVisible()
+    api = []
+    await menu.getByRole('link', { name: 'Projects', exact: true }).click()
+    await expect.poll(() => api.length).toBe(1)
+    const opened = page.context().waitForEvent('page')
+    await page.getByRole('link', { name: 'Employees', exact: true }).click({ modifiers: ['ControlOrMeta'] })
+    await (await opened).close()
+    await expect(page).toHaveURL(/\/projects$/)
+  })
+
   test('recovers from a missing chart chunk with a single reload', async ({ page }) => {
     await page.goto('/')
     let missing = true
@@ -219,7 +288,7 @@ test.describe('profile charts', () => {
     await page.getByRole('link', { name: 'Alex Rivera' }).click()
     await expect(page.getByRole('heading', { name: 'Daily contribution heatmap' })).toBeVisible()
     expect(missing).toBe(false)
-    expect(loads).toBe(2)
+    expect(loads).toBe(1)
   })
 
   test('offers a manual reload when a chart chunk stays missing', async ({ page }) => {

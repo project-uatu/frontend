@@ -6,7 +6,8 @@ import {
 } from './api'
 import type { Session } from './api'
 import { dateRange, defaultDates } from './history'
-import { useResource } from './useResource'
+import { clearResources, useResource } from './useResource'
+import { useHistoryState, usePageTitle, usePaging, useVisit } from './navigation'
 import ChartBoundary from './ChartBoundary'
 import { forgeLabels, readableLabel } from './labels'
 import { AppearanceControl } from './Theme'
@@ -32,7 +33,7 @@ function readableDate(value: string, time = false) {
 }
 
 function DirectoryPage({ query }: { query: string }) {
-  const [cursors, setCursors] = useState<string[]>([])
+  const [cursors, setCursors] = usePaging('directory-page', query)
   const params = new URLSearchParams({ include: 'sources,project_count', limit: '25' })
   if (query) params.set('q', query)
   if (cursors.length) params.set('cursor', cursors[cursors.length - 1])
@@ -46,8 +47,9 @@ function DirectoryPage({ query }: { query: string }) {
 }
 
 function Directory({ session }: { session: Session }) {
-  const [input, setInput] = useState('')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useHistoryState('directory-query', '')
+  const [input, setInput] = useState(query)
+  usePageTitle('Employees')
   return <section className="panel">
     <div className="section-heading"><div><p className="eyebrow">Your organization</p><h1>Employees</h1></div>{session.user.canManageEmployees && <AddEmployee session={session} />}</div>
     <p className="muted">Your people, their sources, and the projects they support. Project counts cover all recorded history; collection gaps may apply.</p>
@@ -60,8 +62,8 @@ function Directory({ session }: { session: Session }) {
 }
 
 function Activity({ base }: { base: string }) {
-  const [kind, setKind] = useState('')
-  const [range, setRange] = useState<{ from: string; to: string }>()
+  const [kind, setKind] = useHistoryState('activity-kind', '')
+  const [range, setRange] = useHistoryState<{ from: string; to: string } | undefined>('activity-range', undefined)
   const params = new URLSearchParams(range)
   if (kind) params.set('kind', kind)
   const url = `${base}/activity?${params}`
@@ -79,7 +81,7 @@ function Activity({ base }: { base: string }) {
 }
 
 function ActivityPage({ url }: { url: string }) {
-  const [cursors, setCursors] = useState<string[]>([])
+  const [cursors, setCursors] = usePaging('activity-page', url)
   const resource = useResource(`${url}&limit=25${cursors.length ? `&cursor=${encodeURIComponent(cursors[cursors.length - 1])}` : ''}`, activitySchema)
   return <Result {...resource}>{data => <>
     {data.data.length === 0 ? <EmptyState title="No matching activity recorded for this selection.">Try another date range or activity type. Missing collection is not zero activity.</EmptyState> : (
@@ -97,7 +99,7 @@ function ActivityPage({ url }: { url: string }) {
 }
 
 function ProjectPage({ url, allHistory }: { url: string; allHistory: boolean }) {
-  const [cursors, setCursors] = useState<string[]>([])
+  const [cursors, setCursors] = usePaging('projects-page', url)
   const resource = useResource(`${url}${url.includes('?') ? '&' : '?'}limit=25${cursors.length ? `&cursor=${encodeURIComponent(cursors[cursors.length - 1])}` : ''}`, projectsSchema)
   return <Result {...resource}>{data => <>
     {data.data.length === 0 ? <EmptyState title={allHistory ? 'No contributed projects recorded yet.' : 'No contributed projects recorded in this range.'}>Projects appear as collection progresses. Check coverage before interpreting missing data.</EmptyState> : (
@@ -117,7 +119,7 @@ function ProjectPage({ url, allHistory }: { url: string; allHistory: boolean }) 
 }
 
 function Projects({ base }: { base: string }) {
-  const [range, setRange] = useState<{ from: string; to: string }>()
+  const [range, setRange] = useHistoryState<{ from: string; to: string } | undefined>('projects-range', undefined)
   const url = `${base}/projects${range ? `?${new URLSearchParams(range)}` : ''}`
   return <section className="panel" id="contributed-projects">
     <h2>Contributed projects</h2>
@@ -130,8 +132,8 @@ function Projects({ base }: { base: string }) {
 }
 
 function ProfileData({ id }: { id: string }) {
-  const [dates, setDates] = useState(defaultDates)
-  const [metric, setMetric] = useState('commits')
+  const [dates, setDates] = useHistoryState('history-dates', defaultDates)
+  const [metric, setMetric] = useHistoryState('history-metric', 'commits')
   const { from, to } = dateRange(dates.from, dates.through)!
   const base = `/api/persons/${id}`
   const range = new URLSearchParams({ from, to }).toString()
@@ -192,6 +194,7 @@ function ProfileData({ id }: { id: string }) {
 
 function Person({ id }: { id: string }) {
   const profile = useResource(`/api/persons/${id}`, personSchema)
+  usePageTitle(profile.result.status === 'ready' ? profile.result.data.data.display_name || profile.result.data.data.id : 'Contributor profile')
   useEffect(() => {
     // Start chart downloads alongside the data. ChartBoundary reports failures when a chart renders.
     void Promise.allSettled([loadHistoryChart(), loadProjectChart()])
@@ -238,12 +241,19 @@ function Authenticated({ session, signOut }: { session: Session; signOut: () => 
       setBusy(false)
     }
   }
-  const match = /^\/persons\/([0-9a-f-]{36})$/i.exec(window.location.pathname)
+  const { path, id: visit } = useVisit()
+  const main = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // Move keyboard and screen reader users to the new page, as a page load would.
+    if (visit > 0) main.current?.focus({ preventScroll: true })
+  }, [visit])
+  const match = /^\/persons\/([0-9a-f-]{36})$/i.exec(path)
+  const pageName = path === '/' ? 'Employees' : path === '/profile' ? 'Profile' : path === '/projects' ? 'Projects' : match ? 'Contributor profile' : 'Page not found'
   return <>
     <header className="app-header"><a className="brand" href="/"><span className="brand-mark" aria-hidden="true">u</span>uatu</a>
       <div className="account">
         <button className="account-trigger" popoverTarget={accountMenuId} aria-label="Account menu" title={session.user.name}><span className="avatar" role="img" aria-label={`Signed in as ${session.user.name}`}>{initials(session.user.name)}</span></button>
-        <div id={accountMenuId} popover="auto" className="account-menu" aria-label="Account settings">
+        <div key={visit} id={accountMenuId} popover="auto" className="account-menu" aria-label="Account settings">
           <a className="account-profile-link" href="/profile">Profile</a>
           <AppearanceControl />
           <button className="secondary" disabled={busy} onClick={() => void logout()}>Sign out</button>
@@ -251,17 +261,23 @@ function Authenticated({ session, signOut }: { session: Session; signOut: () => 
       </div>
     </header>
     <aside className="sidebar" aria-label="Main navigation">
-      <nav><a className="nav-link" href="/" aria-current={window.location.pathname === '/' ? 'page' : undefined}><svg aria-hidden="true" className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M17 15a5 5 0 0 1 4 5" /></svg>Employees</a>
-        <a className="nav-link" href="/projects" aria-current={window.location.pathname === '/projects' ? 'page' : undefined}><svg aria-hidden="true" className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 7h7l2-3h9v16H3z" /></svg>Projects</a></nav>
+      <nav><a className="nav-link" href="/" aria-current={path === '/' ? 'page' : undefined}><svg aria-hidden="true" className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M17 15a5 5 0 0 1 4 5" /></svg>Employees</a>
+        <a className="nav-link" href="/projects" aria-current={path === '/projects' ? 'page' : undefined}><svg aria-hidden="true" className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 7h7l2-3h9v16H3z" /></svg>Projects</a></nav>
     </aside>
-    <main className="dashboard">
+    <main className="dashboard" key={visit} ref={main} tabIndex={-1} aria-label={pageName}>
       {error && <p role="alert">{error}</p>}
-      {window.location.pathname === '/' ? <Directory session={session} /> : window.location.pathname === '/profile' ? <AccountProfile session={session} /> : window.location.pathname === '/projects' ? <ProjectsDirectory /> : match ? <Person id={match[1]} /> : <section className="panel"><h1>Page not found</h1><a href="/">Go to employees</a></section>}
+      {path === '/' ? <Directory session={session} /> : path === '/profile' ? <AccountProfile session={session} /> : path === '/projects' ? <ProjectsDirectory /> : match ? <Person id={match[1]} /> : <NotFound />}
     </main>
   </>
 }
 
+function NotFound() {
+  usePageTitle('Page not found')
+  return <section className="panel"><h1>Page not found</h1><a href="/">Go to employees</a></section>
+}
+
 function AccountProfile({ session }: { session: Session }) {
+  usePageTitle('Profile')
   return <section className="panel">
     <div className="profile-identity">
       <span className="avatar profile-avatar" aria-hidden="true">{initials(session.user.name)}</span>
@@ -275,6 +291,7 @@ function AccountProfile({ session }: { session: Session }) {
 }
 
 function Login() {
+  usePageTitle('Sign in')
   const reason = new URLSearchParams(window.location.search).get('auth_error')
   return <main className="login">
     <section className="login-story" aria-labelledby="login-title">
@@ -311,11 +328,14 @@ function Login() {
 export default function App() {
   const resource = useResource('/auth/session', sessionSchema)
   const [signedOut, setSignedOut] = useState(false)
+  function signOut() {
+    clearResources()
+    setSignedOut(true)
+  }
   useEffect(() => {
-    const expire = () => setSignedOut(true)
-    window.addEventListener('session-expired', expire)
-    return () => window.removeEventListener('session-expired', expire)
+    window.addEventListener('session-expired', signOut)
+    return () => window.removeEventListener('session-expired', signOut)
   }, [])
   if (signedOut || (resource.result.status === 'error' && resource.result.statusCode === 401)) return <Login />
-  return <Result {...resource}>{(session: z.infer<typeof sessionSchema>) => <Authenticated session={session} signOut={() => setSignedOut(true)} />}</Result>
+  return <Result {...resource}>{(session: z.infer<typeof sessionSchema>) => <Authenticated session={session} signOut={signOut} />}</Result>
 }

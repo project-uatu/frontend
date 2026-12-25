@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { z } from 'zod'
 import type { Session } from './api'
+import { clearResources } from './useResource'
 
 const createdSchema = z.object({
   data: z.object({ person: z.object({ id: z.uuid() }), job: z.object({ id: z.uuid(), status: z.string() }) }),
@@ -36,6 +37,7 @@ export default function AddEmployee({ session }: { session: Session }) {
             const problem = z.object({ error: z.object({ message: z.string() }) }).safeParse(body)
             throw new Error(problem.success ? problem.data.error.message : 'Onboarding could not be confirmed. Check the directory before trying again.')
           }
+          clearResources()
           setCreated(createdSchema.parse(await response.json()))
         } catch (error) {
           setError(error instanceof Error && !(error instanceof z.ZodError) ? error.message : 'Onboarding could not be confirmed. Check the directory before trying again.')

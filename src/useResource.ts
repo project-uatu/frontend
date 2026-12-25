@@ -7,32 +7,65 @@ export type Resource<T> =
   | { status: 'error'; message: string; statusCode?: number }
   | { status: 'ready'; data: T }
 
+// Long enough to make going back instant, short enough that collection progress shows up.
+const maxAge = 60000
+const maxEntries = 100
+const resources = new Map<string, { schema: unknown; data: unknown; loadedAt: number }>()
+
+export function clearResources() {
+  resources.clear()
+}
+
+function cached<T>(url: string, schema: z.ZodType<T>): Resource<T> | undefined {
+  const entry = resources.get(url)
+  if (!entry || entry.schema !== schema || Date.now() - entry.loadedAt >= maxAge) return undefined
+  return { status: 'ready', data: entry.data as T }
+}
+
+function remember(url: string, schema: unknown, data: unknown) {
+  // The session is never reused: it must be checked again after signing out.
+  if (!url.startsWith('/api/')) return
+  resources.delete(url)
+  resources.set(url, { schema, data, loadedAt: Date.now() })
+  if (resources.size > maxEntries) resources.delete(resources.keys().next().value!)
+}
+
 export function useResource<T>(url: string, schema: z.ZodType<T>) {
   const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<{ url: string; attempt: number; value: Resource<T> }>({
-    url, attempt: -1, value: { status: 'loading' },
-  })
+  const [stored, setState] = useState(() => ({
+    url, attempt, value: cached(url, schema) ?? { status: 'loading' } as Resource<T>, previous: undefined as T | undefined,
+  }))
+  let state = stored
+  if (state.url !== url || state.attempt !== attempt) {
+    state = {
+      url, attempt, value: cached(url, schema) ?? { status: 'loading' },
+      previous: state.value.status === 'ready' ? state.value.data : state.value.status === 'loading' ? state.previous : undefined,
+    }
+    setState(state)
+  }
   useEffect(() => {
     const controller = new AbortController()
-    get(url, schema, controller.signal).then(
-      data => {
-        if (!controller.signal.aborted) setResult({ url, attempt, value: { status: 'ready', data } })
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) {
-          setResult({ url, attempt, value: {
-            status: 'error',
-            message: error instanceof Error ? error.message : 'Unable to load data',
-            statusCode: error instanceof ApiError ? error.status : undefined,
-          } })
-        }
-      },
+    const settle = (value: Resource<T>) => {
+      if (!controller.signal.aborted) setState({ url, attempt, value, previous: undefined })
+    }
+    const hit = cached(url, schema)
+    const load = hit?.status === 'ready' ? Promise.resolve(hit.data) : get(url, schema, controller.signal).then(data => {
+      if (!controller.signal.aborted) remember(url, schema, data)
+      return data
+    })
+    load.then(
+      data => settle({ status: 'ready', data }),
+      (error: unknown) => settle({
+        status: 'error',
+        message: error instanceof Error ? error.message : 'Unable to load data',
+        statusCode: error instanceof ApiError ? error.status : undefined,
+      }),
     )
     return () => controller.abort()
   }, [url, schema, attempt])
   return {
-    result: result.url === url && result.attempt === attempt ? result.value : { status: 'loading' as const },
-    previous: result.value.status === 'ready' ? result.value.data : undefined,
+    result: state.value,
+    previous: state.value.status === 'ready' ? state.value.data : state.previous,
     retry: () => setAttempt(value => value + 1),
   }
 }
