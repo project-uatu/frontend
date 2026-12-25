@@ -17,6 +17,52 @@ function saveState(state: ViewState) {
   window.history.replaceState(state, '')
 }
 
+const restoreTimeout = 15000
+const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click'] as const
+
+// Saves the scroll position with the history entry. The browser restores it before a
+// list that has to load again is tall enough, so this repeats it as the page grows.
+function trackScroll() {
+  let timer: number | undefined
+  let stopRestoring: (() => void) | undefined
+  function save() {
+    window.clearTimeout(timer)
+    if (!stopRestoring) saveState({ ...(savedState() ?? viewState), scroll: window.scrollY })
+  }
+  function onScroll() {
+    window.clearTimeout(timer)
+    if (!stopRestoring) timer = window.setTimeout(save, 100)
+  }
+  function cancel() {
+    window.clearTimeout(timer)
+    stopRestoring?.()
+  }
+  function restore() {
+    cancel()
+    const target = savedState()?.scroll
+    if (typeof target !== 'number') return
+    const observer = new ResizeObserver(() => window.scrollTo(0, target))
+    const stop = () => {
+      observer.disconnect()
+      window.clearTimeout(timeout)
+      for (const input of inputs) window.removeEventListener(input, stop, true)
+      stopRestoring = undefined
+    }
+    const timeout = window.setTimeout(stop, restoreTimeout)
+    for (const input of inputs) window.addEventListener(input, stop, { capture: true, passive: true })
+    stopRestoring = stop
+    observer.observe(document.body)
+  }
+  window.addEventListener('scroll', onScroll, { passive: true })
+  return {
+    save, cancel, restore,
+    stop() {
+      cancel()
+      window.removeEventListener('scroll', onScroll)
+    },
+  }
+}
+
 function internalLink(event: MouseEvent): URL | undefined {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   const link = event.target instanceof Element ? event.target.closest('a') : null
@@ -32,7 +78,9 @@ export function useVisit(): Visit {
   const [visit, setVisit] = useState<Visit>(() => ({ path: window.location.pathname, id: 0 }))
   useEffect(() => {
     let path = window.location.pathname
+    const scroll = trackScroll()
     saveState(savedState() ?? {})
+    scroll.restore()
     function show() {
       path = window.location.pathname
       saveState(savedState() ?? {})
@@ -41,6 +89,7 @@ export function useVisit(): Visit {
     function follow(event: MouseEvent) {
       const url = internalLink(event)
       if (!url) return
+      scroll.save()
       if (url.pathname === path && url.hash) return
       event.preventDefault()
       if (url.pathname === path) {
@@ -54,6 +103,7 @@ export function useVisit(): Visit {
       window.scrollTo(0, 0)
     }
     function traverse() {
+      scroll.cancel()
       const saved = savedState()
       if (window.location.pathname !== path) show()
       else if (saved === null) saveState(viewState)
@@ -62,10 +112,12 @@ export function useVisit(): Visit {
         viewState = saved
         window.dispatchEvent(new Event('view-restored'))
       }
+      if (saved) scroll.restore()
     }
     document.addEventListener('click', follow)
     window.addEventListener('popstate', traverse)
     return () => {
+      scroll.stop()
       document.removeEventListener('click', follow)
       window.removeEventListener('popstate', traverse)
     }

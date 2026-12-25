@@ -32,8 +32,7 @@ function readableDate(value: string, time = false) {
   }).format(new Date(value))
 }
 
-function DirectoryPage({ query }: { query: string }) {
-  const [cursors, setCursors] = usePaging('directory-page', query)
+function DirectoryPage({ query, cursors, setCursors }: { query: string; cursors: string[]; setCursors: (cursors: string[]) => void }) {
   const params = new URLSearchParams({ include: 'sources,project_count', limit: '25' })
   if (query) params.set('q', query)
   if (cursors.length) params.set('cursor', cursors[cursors.length - 1])
@@ -49,15 +48,16 @@ function DirectoryPage({ query }: { query: string }) {
 function Directory({ session }: { session: Session }) {
   const [query, setQuery] = useHistoryState('directory-query', '')
   const [input, setInput] = useDraft(query)
+  const [cursors, setCursors] = usePaging('directory-page', query)
   usePageTitle('Employees')
   return <section className="panel">
     <div className="section-heading"><div><p className="eyebrow">Your organization</p><h1>Employees</h1></div>{session.user.canManageEmployees && <AddEmployee session={session} />}</div>
     <p className="muted">Your people, their sources, and the projects they support. Project counts cover all recorded history; collection gaps may apply.</p>
-    <form className="toolbar" onSubmit={event => { event.preventDefault(); setQuery(input.trim()) }}>
+    <form className="toolbar" onSubmit={event => { event.preventDefault(); setCursors([]); setQuery(input.trim()) }}>
       <label>Find an employee<input type="search" maxLength={100} value={input} onChange={event => setInput(event.target.value)} /></label>
       <button type="submit">Search</button>
     </form>
-    <DirectoryPage key={query} query={query} />
+    <DirectoryPage key={query} query={query} cursors={cursors} setCursors={setCursors} />
   </section>
 }
 

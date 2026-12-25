@@ -58,7 +58,7 @@ export default function ProjectsDirectory() {
     <p className="eyebrow">Your organization's footprint</p>
     <h1>Projects</h1>
     <p className="muted">The projects your people support, across all recorded history. Collection gaps may mean missing projects or contributors.</p>
-    <form className="toolbar" onSubmit={event => { event.preventDefault(); setQuery(input.trim()) }}>
+    <form className="toolbar" onSubmit={event => { event.preventDefault(); setCursors([]); setQuery(input.trim()) }}>
       <label>Find a project or contributor<input type="search" maxLength={100} value={input} onChange={event => setInput(event.target.value)} /></label>
       <button type="submit">Search</button>
       <span className="muted" role="status">{loading ? data && 'Loading projects...' : data && `${data.page.total.toLocaleString()} ${data.page.total === 1 ? 'project' : 'projects'}${query ? ' matching your search' : ' recorded'}`}</span>

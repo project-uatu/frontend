@@ -56,7 +56,7 @@
 .sort-button:hover:not(:disabled), .project-open:hover:not(:disabled),
 :root[data-theme="dark"] .sort-button:hover:not(:disabled), :root[data-theme="dark"] .project-open:hover:not(:disabled) { background: transparent; color: var(--accent); box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
 .projects-directory .project-contributors .project-open { color: var(--accent); }
-main:focus { outline: none; }
+main:focus-visible { outline-offset: -3px; }
 .project-dialog h2 { overflow-wrap: anywhere; }
 .project-people { list-style: none; padding: 0; margin: 1rem 0 0; }
 .project-people li { padding: .8rem 0; border-top: 1px solid var(--border); }
