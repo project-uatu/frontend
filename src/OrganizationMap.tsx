@@ -103,13 +103,17 @@ export default function OrganizationMap() {
           <span><strong>{graph.people.length.toLocaleString()}</strong> contributors on this page</span>
         </div>
         <div className="map-project-picker" aria-label="Choose a project">
-          {projects.map(project => <button key={projectKey(project)} className={selected && projectKey(project) === projectKey(selected) ? 'selected' : undefined} onClick={() => selectProject(project)}>{short(project.project, 28)}<small>{readableLabel(project.forge)}</small></button>)}
+          {projects.map(project => {
+            const key = projectKey(project)
+            const isSelected = selected !== undefined && key === projectKey(selected)
+            return <button key={key} className={isSelected ? 'selected' : undefined} aria-pressed={isSelected} aria-label={`${project.project} on ${readableLabel(project.forge)}`} title={`${project.forge} / ${project.project}`} onClick={() => selectProject(project)}>{short(project.project, 28)}<small>{readableLabel(project.forge)}</small></button>
+          })}
         </div>
         <div className="map-layout">
           <div className="map-canvas">
             <svg className="organization-map-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Projects and their top contributors">
               <title>People and project connections for the current page</title>
-              <g className="map-edges">{graph.edges.map(edge => <line key={edge.key} className="map-edge" x1={projectX + 16} y1={projectPositions.get(projectKey(edge.project))} x2={personX - 16} y2={personPositions.get(edge.person.id)} stroke={forgeColor(edge.project.forge)} strokeWidth={1 + Math.min(2, edge.person.event_count / 10)}><title>{edge.project.project} ↔ {edge.person.display_name || edge.person.id}: {edge.person.event_count} recorded events</title></line>)}</g>
+              <g className="map-edges">{graph.edges.map(edge => <line key={edge.key} className="map-edge" data-forge={edge.project.forge} x1={projectX + 16} y1={projectPositions.get(projectKey(edge.project))} x2={personX - 16} y2={personPositions.get(edge.person.id)} strokeWidth={1 + Math.min(2, edge.person.event_count / 10)}><title>{edge.project.project} ↔ {edge.person.display_name || edge.person.id}: {edge.person.event_count} recorded events</title></line>)}</g>
               <g className="map-project-nodes">{projects.map(project => {
                 const y = projectPositions.get(projectKey(project))!
                 return <g key={projectKey(project)}><circle className="map-project-node" cx={projectX} cy={y} r={15} fill={forgeColor(project.forge)} /><text className="map-node-mark" x={projectX} y={y + 4} textAnchor="middle">{project.project.charAt(0).toUpperCase()}</text><text className="map-node-label" x={projectX + 25} y={y + 5}>{short(project.project, 30)}</text><title>{readableLabel(project.forge)} / {project.project}</title></g>

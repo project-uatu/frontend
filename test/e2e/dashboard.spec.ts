@@ -464,6 +464,44 @@ test('collection status shows progress and refreshes active jobs', async ({ page
     await expect(page.getByRole('heading', { name: 'Sam Chen', exact: true })).toBeVisible()
   })
 
+  test('organization map connection lines have readable contrast in both themes', async ({ page }) => {
+    const ids = [
+      '00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000022',
+      '00000000-0000-4000-8000-000000000023', '00000000-0000-4000-8000-000000000024',
+    ]
+    const projects = ['github.com', 'gitlab.com', 'codeberg.org', 'example.com'].map((forge, index) => ({
+      forge, project: `${forge}/project`, event_count: 1, contributor_count: 1,
+      contributors: [{ id: ids[index], display_name: `Person ${index}`, event_count: 1 }],
+    }))
+    await page.route('**/api/projects?*', route => route.fulfill({ json: { data: projects, page: { has_more: false, total: projects.length } } }))
+    await page.goto('/map')
+    await expect(page.locator('.map-edge')).toHaveCount(4)
+    const ratios = () => page.evaluate<number[]>(`(() => {
+      const parse = value => (value.match(/[0-9.]+/g) || []).slice(0, 3).map(Number)
+      const luminance = color => {
+        const [r, g, b] = color.map(value => {
+          const v = value / 255
+          return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const background = parse(getComputedStyle(document.querySelector('.map-canvas')).backgroundColor)
+      return [...document.querySelectorAll('.map-edge')].map(line => {
+        const style = getComputedStyle(line)
+        const foreground = parse(style.stroke)
+        const opacity = Number(style.opacity)
+        const composite = foreground.map((value, index) => value * opacity + background[index] * (1 - opacity))
+        const a = luminance(composite), b = luminance(background)
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+      })
+    })()`)
+    const passes = async () => (await ratios()).every(ratio => ratio >= 3)
+    await expect.poll(passes).toBe(true)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect.poll(passes).toBe(true)
+  })
+
   test('recovers from a missing chart chunk with a single reload', async ({ page }) => {
     await page.goto('/')
     let missing = true

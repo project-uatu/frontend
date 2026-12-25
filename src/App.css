@@ -86,7 +86,10 @@ main:focus-visible { outline-offset: -3px; }
 .map-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 1rem; align-items: start; }
 .map-canvas { min-width: 0; max-height: 70vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: #fafbfe; }
 .organization-map-svg { display: block; width: 100%; min-width: 700px; height: auto; }
-.map-edge { opacity: .45; vector-effect: non-scaling-stroke; }
+.map-edge { opacity: .8; stroke: #4c5870; vector-effect: non-scaling-stroke; }
+.map-edge[data-forge="github.com"] { stroke: #3348bc; }
+.map-edge[data-forge="gitlab.com"] { stroke: #a43b2a; }
+.map-edge[data-forge="codeberg.org"] { stroke: #1f6f58; }
 .map-project-node { stroke: white; stroke-width: 2; }
 .map-person-node { fill: #edf0fc; stroke: #cbd5f5; stroke-width: 2; }
 .map-node-mark { fill: white; font-size: 13px; font-weight: 700; pointer-events: none; }
@@ -305,6 +308,10 @@ summary { cursor: pointer; color: var(--accent); font-size: .8rem; font-weight: 
 :root[data-theme="dark"] .source-dot { background: #f0d496; }
 :root[data-theme="dark"] .source-dot.complete { background: #a0e2b9; }
 :root[data-theme="dark"] .profile-nav a:hover { background: #283655; }
+:root[data-theme="dark"] .map-edge { stroke: #aab8ce; }
+:root[data-theme="dark"] .map-edge[data-forge="github.com"] { stroke: #a4b4ff; }
+:root[data-theme="dark"] .map-edge[data-forge="gitlab.com"] { stroke: #f0a08e; }
+:root[data-theme="dark"] .map-edge[data-forge="codeberg.org"] { stroke: #7ed6b5; }
 :root[data-theme="dark"] .map-project-picker button,
 :root[data-theme="dark"] .map-detail { background: #131d2f; color: #d0dbef; border-color: #40506a; }
 :root[data-theme="dark"] .map-project-picker button.selected { background: #273556; color: #e2e9fb; }

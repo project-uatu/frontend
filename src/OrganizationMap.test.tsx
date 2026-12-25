@@ -31,7 +31,12 @@ it('draws project and contributor connections and provides an accessible table',
   const { container } = render(<OrganizationMap />)
   expect(await screen.findByRole('img', { name: 'Projects and their top contributors' })).toBeVisible()
   expect(container.querySelectorAll('.map-edge')).toHaveLength(3)
-  expect(screen.getByRole('button', { name: /example\/project/ })).toBeVisible()
+  const pickerButton = screen.getByRole('button', { name: /example\/project/ })
+  expect(pickerButton).toBeVisible()
+  expect(pickerButton).toHaveAttribute('aria-pressed', 'true')
+  expect(pickerButton).toHaveAttribute('aria-label', 'example/project on GitHub')
+  expect(pickerButton).toHaveAttribute('title', 'github.com / example/project')
+  expect(screen.getByRole('button', { name: /another\/project/ })).toHaveAttribute('aria-pressed', 'false')
   const detail = screen.getByRole('complementary', { name: 'Selected project details' })
   expect(within(detail).getByRole('link', { name: /Alex Rivera/ })).toHaveAttribute('href', `/persons/${alex.id}`)
   expect(last().searchParams.get('limit')).toBe('8')
@@ -53,6 +58,15 @@ it('searches and pages through the backend without requesting on every key press
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   await waitFor(() => expect(last().searchParams.get('cursor')).toBe('next'))
   expect(await screen.findByRole('heading', { name: 'later/project' })).toBeVisible()
+})
+
+it('uses full project names for picker accessible names', async () => {
+  const first = 'organization/very-long-project-name/one'
+  const second = 'organization/very-long-project-name/two'
+  respond(() => page([project({ project: first }), project({ project: second })]))
+  render(<OrganizationMap />)
+  expect(await screen.findByRole('button', { name: `${first} on GitHub` })).toBeVisible()
+  expect(screen.getByRole('button', { name: `${second} on GitHub` })).toBeVisible()
 })
 
 it('loads the full contributor list only when requested', async () => {
