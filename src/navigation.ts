@@ -19,46 +19,61 @@ function saveState(state: ViewState) {
 
 const restoreTimeout = 15000
 const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click'] as const
+const positionsKey = 'scroll-positions'
+const positions = loadPositions()
 
-// Saves the scroll position with the history entry. The browser restores it before a
+function loadPositions(): Record<string, unknown> {
+  try {
+    return JSON.parse(sessionStorage.getItem(positionsKey) ?? '{}') as Record<string, unknown>
+  } catch { return {} }
+}
+
+function savePositions() {
+  try {
+    sessionStorage.setItem(positionsKey, JSON.stringify(positions))
+  } catch { /* Storage can be blocked. Positions then last until the page reloads. */ }
+}
+
+// Records the scroll position of each history entry. The browser restores it before a
 // list that has to load again is tall enough, so this repeats it as the page grows.
 function trackScroll() {
-  let timer: number | undefined
+  let entry = ''
   let stopRestoring: (() => void) | undefined
-  function save() {
-    window.clearTimeout(timer)
-    if (!stopRestoring) saveState({ ...(savedState() ?? viewState), scroll: window.scrollY })
+  function record() {
+    if (!stopRestoring) positions[entry] = window.scrollY
   }
-  function onScroll() {
-    window.clearTimeout(timer)
-    if (!stopRestoring) timer = window.setTimeout(save, 100)
-  }
-  function cancel() {
-    window.clearTimeout(timer)
+  function enter(state: ViewState) {
     stopRestoring?.()
+    entry = typeof state.entry === 'string' ? state.entry : Math.random().toString(36).slice(2)
+    saveState({ ...state, entry })
   }
   function restore() {
-    cancel()
-    const target = savedState()?.scroll
+    const target = positions[entry]
     if (typeof target !== 'number') return
     const observer = new ResizeObserver(() => window.scrollTo(0, target))
     const stop = () => {
       observer.disconnect()
       window.clearTimeout(timeout)
-      for (const input of inputs) window.removeEventListener(input, stop, true)
+      for (const input of inputs) window.removeEventListener(input, interrupt, true)
       stopRestoring = undefined
     }
+    const interrupt = () => {
+      stop()
+      record()
+    }
     const timeout = window.setTimeout(stop, restoreTimeout)
-    for (const input of inputs) window.addEventListener(input, stop, { capture: true, passive: true })
+    for (const input of inputs) window.addEventListener(input, interrupt, { capture: true, passive: true })
     stopRestoring = stop
     observer.observe(document.body)
   }
-  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('scroll', record, { passive: true })
+  window.addEventListener('pagehide', savePositions)
   return {
-    save, cancel, restore,
+    record, enter, restore,
     stop() {
-      cancel()
-      window.removeEventListener('scroll', onScroll)
+      stopRestoring?.()
+      window.removeEventListener('scroll', record)
+      window.removeEventListener('pagehide', savePositions)
     },
   }
 }
@@ -79,17 +94,17 @@ export function useVisit(): Visit {
   useEffect(() => {
     let path = window.location.pathname
     const scroll = trackScroll()
-    saveState(savedState() ?? {})
+    scroll.enter(savedState() ?? {})
     scroll.restore()
     function show() {
       path = window.location.pathname
-      saveState(savedState() ?? {})
+      scroll.enter(savedState() ?? {})
       setVisit(current => ({ path, id: current.id + 1 }))
     }
     function follow(event: MouseEvent) {
       const url = internalLink(event)
       if (!url) return
-      scroll.save()
+      scroll.record()
       if (url.pathname === path && url.hash) return
       event.preventDefault()
       if (url.pathname === path) {
@@ -101,15 +116,15 @@ export function useVisit(): Visit {
       }
       show()
       window.scrollTo(0, 0)
+      scroll.record()
     }
     function traverse() {
-      scroll.cancel()
       const saved = savedState()
       if (window.location.pathname !== path) show()
-      else if (saved === null) saveState(viewState)
+      else if (saved === null) scroll.enter({ ...viewState, entry: undefined })
       else {
         // Update the values in place, so the page keeps its focus and scroll position.
-        viewState = saved
+        scroll.enter(saved)
         window.dispatchEvent(new Event('view-restored'))
       }
       if (saved) scroll.restore()

@@ -76,7 +76,8 @@ it('restores view state between entries of the same page and copies it to new se
   // Browsers give a new fragment entry a null state.
   traverse(null, '#activity')
   expect(screen.getByRole('button')).toHaveTextContent('reviews')
-  expect(window.history.state).toEqual({ metric: 'reviews' })
+  expect(window.history.state).toMatchObject({ metric: 'reviews' })
+  expect(window.history.state).not.toMatchObject({ entry: (first as { entry: string }).entry })
   traverse({ metric: 'issues' })
   expect(screen.getByRole('button')).toHaveTextContent('issues')
   traverse(first)
