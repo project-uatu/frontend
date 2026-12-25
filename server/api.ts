@@ -74,6 +74,8 @@ export function backendApi(config: Config): RequestHandler {
       url.searchParams.set('from', '0001-01-01T00:00:00.000001Z')
       url.searchParams.set('to', '9999-12-31T23:59:59.999999Z')
     }
+    // The browser may have left during the session lookup, before 'close' could be heard here.
+    if (res.destroyed) return
     const abandoned = new AbortController()
     res.on('close', () => abandoned.abort())
     try {
