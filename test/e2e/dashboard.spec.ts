@@ -200,7 +200,7 @@ test('appearance follows system settings, persists overrides, and renders readab
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
 
-test.describe('profile charts', () => {
+test.describe('authenticated pages', () => {
   // Share one login so the suite stays within the sign-in rate limit.
   let cookies: Cookie[]
   test.beforeAll(async ({ browser }) => {
@@ -443,6 +443,26 @@ test('collection status shows progress and refreshes active jobs', async ({ page
   await expect.poll(() => calls, { timeout: 7000 }).toBe(2)
   await expect(page.getByText(/Finished · Commits: 50 of 50 repositories/)).toBeVisible()
 })
+
+  test('organization map shows connections, search and project details', async ({ page }) => {
+    const requests: string[] = []
+    page.on('request', request => {
+      const url = new URL(request.url())
+      if (url.pathname.startsWith('/api/')) requests.push(url.pathname)
+    })
+    await page.goto('/map')
+    await expect(page.getByRole('heading', { name: 'Organization map', exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Projects and their top contributors' })).toBeVisible()
+    await expect(page.locator('.map-edge')).toHaveCount(3)
+    await expect(page.getByRole('complementary', { name: 'Selected project details' })).toContainText('example/project')
+    expect(new Set(requests)).toEqual(new Set(['/api/projects']))
+    await page.getByRole('searchbox').fill('another/')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'another/project', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /example\/project/ })).toHaveCount(0)
+    await page.getByRole('complementary', { name: 'Selected project details' }).getByRole('link', { name: /Sam Chen/ }).click()
+    await expect(page.getByRole('heading', { name: 'Sam Chen', exact: true })).toBeVisible()
+  })
 
   test('recovers from a missing chart chunk with a single reload', async ({ page }) => {
     await page.goto('/')

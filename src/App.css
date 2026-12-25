@@ -76,6 +76,31 @@ main:focus-visible { outline-offset: -3px; }
 .toolbar label:has(input[type="search"]) { flex: 1; max-width: 340px; min-width: 160px; }
 .pager { display: flex; gap: .8rem; align-items: center; justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .8rem; }
 .pager button { padding: .4rem .8rem; font-size: .8rem; }
+.map-summary { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; margin: 1rem 0; color: var(--muted); font-size: .8rem; }
+.map-summary strong { color: inherit; font-size: 1rem; }
+.map-project-picker { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0; }
+.map-project-picker button { padding: .45rem .65rem; border: 1px solid var(--border); border-radius: 7px; background: white; color: #44516c; font-size: .75rem; text-align: left; }
+.map-project-picker button:hover:not(:disabled) { background: #f0f3fc; box-shadow: none; }
+.map-project-picker button.selected { border-color: #9daaf0; background: #edf0fc; color: #25375e; }
+.map-project-picker small { display: block; margin-top: .15rem; color: var(--muted); font-size: .65rem; }
+.map-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 1rem; align-items: start; }
+.map-canvas { min-width: 0; max-height: 70vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: #fafbfe; }
+.organization-map-svg { display: block; width: 100%; min-width: 700px; height: auto; }
+.map-edge { opacity: .45; vector-effect: non-scaling-stroke; }
+.map-project-node { stroke: white; stroke-width: 2; }
+.map-person-node { fill: #edf0fc; stroke: #cbd5f5; stroke-width: 2; }
+.map-node-mark { fill: white; font-size: 13px; font-weight: 700; pointer-events: none; }
+.map-person-nodes .map-node-mark { fill: #3348bc; }
+.map-node-label { fill: #253047; font-size: 16px; font-weight: 600; }
+.map-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: .75rem 0 0; color: var(--muted); font-size: .7rem; }
+.map-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.map-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.map-detail { min-width: 0; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; background: #fafbfe; }
+.map-detail h2 { margin: 0 0 .4rem; font-size: 1.1rem; overflow-wrap: anywhere; }
+.map-detail .project-people { max-height: 320px; overflow: auto; }
+.map-detail > .secondary { margin-top: .75rem; }
+.map-data { margin-top: 1rem; }
+.map-data table small { display: block; color: var(--muted); font-size: .7rem; }
 .collection-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; margin: 1.25rem 0; }
 .collection-totals div { padding: .75rem; border: 1px solid var(--border); border-radius: 8px; background: #fafbfe; }
 .collection-totals dt { color: var(--muted); font-size: .75rem; }
@@ -226,6 +251,7 @@ summary { cursor: pointer; color: var(--accent); font-size: .8rem; font-weight: 
   .sidebar nav { flex-direction: row; flex-wrap: wrap; }
   .nav-link { display: inline-flex; padding: .45rem .9rem; }
   .dashboard { margin: 0; padding: 1.25rem; }
+  .map-layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .profile-identity { align-items: flex-start; gap: .8rem; }
@@ -279,6 +305,13 @@ summary { cursor: pointer; color: var(--accent); font-size: .8rem; font-weight: 
 :root[data-theme="dark"] .source-dot { background: #f0d496; }
 :root[data-theme="dark"] .source-dot.complete { background: #a0e2b9; }
 :root[data-theme="dark"] .profile-nav a:hover { background: #283655; }
+:root[data-theme="dark"] .map-project-picker button,
+:root[data-theme="dark"] .map-detail { background: #131d2f; color: #d0dbef; border-color: #40506a; }
+:root[data-theme="dark"] .map-project-picker button.selected { background: #273556; color: #e2e9fb; }
+:root[data-theme="dark"] .map-canvas { background: #131d2f; }
+:root[data-theme="dark"] .map-person-node { fill: #263253; stroke: #3a4870; }
+:root[data-theme="dark"] .map-person-nodes .map-node-mark { fill: #becbff; }
+:root[data-theme="dark"] .map-node-label { fill: #dbe3f2; }
 :root[data-theme="dark"] .collection-totals div { background: #131d2f; }
 :root[data-theme="dark"] .job-state.running { color: #b8cbff; background: #203452; border-color: #3b5385; }
 :root[data-theme="dark"] .job-state.queued { color: #f0d496; background: #3b3221; border-color: #6a5732; }
