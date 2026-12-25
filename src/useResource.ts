@@ -84,6 +84,10 @@ export function useResource<T>(url: string, schema: z.ZodMiniType<T>) {
 // visible while a refresh is in flight; an error stops polling until Retry.
 export function useLiveResource<T>(url: string, schema: z.ZodMiniType<T>, isActive: (data: T) => boolean, interval = 5000) {
   const resource = useResource(url, schema)
+  useEffect(() => {
+    // Revalidate cached lists on entry without restarting an uncached request.
+    if (cached(url, schema)) resource.retry()
+  }, [url, schema, resource.retry])
   const data = resource.result.status === 'ready' ? resource.result.data : undefined
   useEffect(() => {
     if (!data || !isActive(data)) return
