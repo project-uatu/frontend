@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { useHistoryState, usePaging, useVisit } from './navigation'
+import { useDraft, useHistoryState, usePaging, useVisit } from './navigation'
 
 function Links() {
   const visit = useVisit()
@@ -58,4 +58,37 @@ it('returns to the first page when the list changes', () => {
   rerender({ list: 'a' })
   expect(result.current[0]).toEqual([])
   expect(renderHook(() => usePaging('page', 'a')).result.current[0]).toEqual([])
+})
+
+it('restores view state between entries of the same page and copies it to new sections', () => {
+  function View() {
+    useVisit()
+    const [metric, setMetric] = useHistoryState('metric', 'commits')
+    return <button onClick={() => setMetric('reviews')}>{metric}</button>
+  }
+  const traverse = (state: unknown, hash = '') => act(() => {
+    window.history.pushState(state, '', `/${hash}`)
+    window.dispatchEvent(new PopStateEvent('popstate', { state }))
+  })
+  render(<View />)
+  const first = window.history.state as unknown
+  fireEvent.click(screen.getByRole('button'))
+  // Browsers give a new fragment entry a null state.
+  traverse(null, '#activity')
+  expect(screen.getByRole('button')).toHaveTextContent('reviews')
+  expect(window.history.state).toEqual({ metric: 'reviews' })
+  traverse({ metric: 'issues' })
+  expect(screen.getByRole('button')).toHaveTextContent('issues')
+  traverse(first)
+  expect(screen.getByRole('button')).toHaveTextContent('commits')
+})
+
+it('discards edited text when the submitted text changes', () => {
+  const { result, rerender } = renderHook(({ query }) => useDraft(query), { initialProps: { query: '' } })
+  act(() => result.current[1]('alex'))
+  expect(result.current[0]).toBe('alex')
+  rerender({ query: 'alex' })
+  expect(result.current[0]).toBe('alex')
+  rerender({ query: '' })
+  expect(result.current[0]).toBe('')
 })

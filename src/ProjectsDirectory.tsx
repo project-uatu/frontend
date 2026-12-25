@@ -4,7 +4,7 @@ import type { OrganizationProject } from './api'
 import { EmptyState, Result, Skeleton } from './Feedback'
 import { initials } from './identity'
 import { readableLabel } from './labels'
-import { useHistoryState, usePageTitle, usePaging } from './navigation'
+import { useDraft, useHistoryState, usePageTitle, usePaging } from './navigation'
 import Pager from './Pager'
 import { useResource } from './useResource'
 
@@ -28,7 +28,7 @@ function AllContributors({ project }: { project: OrganizationProject }) {
 
 export default function ProjectsDirectory() {
   const [query, setQuery] = useHistoryState('organization-query', '')
-  const [input, setInput] = useState(query)
+  const [input, setInput] = useDraft(query)
   const [sort, setSort] = useHistoryState<Sort>('organization-sort', 'contributors')
   const [ascending, setAscending] = useHistoryState('organization-ascending', false)
   const [cursors, setCursors] = usePaging('organization-page', JSON.stringify([query, sort, ascending]))

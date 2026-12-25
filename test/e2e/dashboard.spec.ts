@@ -248,8 +248,15 @@ test.describe('profile charts', () => {
     await page.getByRole('navigation', { name: 'Profile sections' }).getByRole('link', { name: 'Activity' }).click()
     await expect(page).toHaveURL(/#recorded-activity$/)
     await expect(page.getByLabel('Contribution metric', { exact: true })).toHaveValue('reviews')
+    const metric = page.getByLabel('Contribution metric', { exact: true })
+    await metric.selectOption('issues')
     await page.goBack()
     await expect(page).not.toHaveURL(/#/)
+    await expect(metric).toHaveValue('reviews')
+    await page.goForward()
+    await expect(metric).toHaveValue('issues')
+    await page.goBack()
+    await expect(metric).toHaveValue('reviews')
     await expect(page.getByRole('heading', { name: 'Alex Rivera' })).toBeVisible()
 
     api = []

@@ -44,6 +44,20 @@ it('forgets data when cleared and never reuses the session', async () => {
   expect(fetches).toHaveLength(4)
 })
 
+it('does not keep a response requested before the data was cleared', async () => {
+  let respond = (_response: Response) => {}
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { respond = resolve })))
+  const early = renderHook(() => useResource('/api/a', schema))
+  clearResources()
+  respond(Response.json({ value: 'outdated' }))
+  await waitFor(() => expect(early.result.current.result.status).toBe('ready'))
+  const later = renderHook(() => useResource('/api/a', schema))
+  expect(later.result.current.result.status).toBe('loading')
+  respond(Response.json({ value: 'current' }))
+  await waitFor(() => expect(later.result.current.result).toEqual({ status: 'ready', data: { value: 'current' } }))
+  expect(renderHook(() => useResource('/api/a', schema)).result.current.result).toEqual({ status: 'ready', data: { value: 'current' } })
+})
+
 it('shows cached pages without a loading state and keeps the previous page meanwhile', async () => {
   const { result, rerender } = await load('/api/a')
   rerender({ url: '/api/b' })

@@ -2,6 +2,20 @@ import { useEffect, useState } from 'react'
 import { clearResources } from './useResource'
 
 export type Visit = { path: string; id: number }
+type ViewState = Record<string, unknown>
+
+// The view state on screen. Entries the app has shown always have a state, so a null
+// state means the browser just added an entry for a section of the current page.
+let viewState: ViewState = {}
+
+function savedState() {
+  return window.history.state as ViewState | null
+}
+
+function saveState(state: ViewState) {
+  viewState = state
+  window.history.replaceState(state, '')
+}
 
 function internalLink(event: MouseEvent): URL | undefined {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -18,18 +32,16 @@ export function useVisit(): Visit {
   const [visit, setVisit] = useState<Visit>(() => ({ path: window.location.pathname, id: 0 }))
   useEffect(() => {
     let path = window.location.pathname
-    let fragmentState: unknown
+    saveState(savedState() ?? {})
     function show() {
       path = window.location.pathname
+      saveState(savedState() ?? {})
       setVisit(current => ({ path, id: current.id + 1 }))
     }
     function follow(event: MouseEvent) {
       const url = internalLink(event)
       if (!url) return
-      if (url.pathname === path && url.hash) {
-        fragmentState = window.history.state
-        return
-      }
+      if (url.pathname === path && url.hash) return
       event.preventDefault()
       if (url.pathname === path) {
         // Following a link to the current page asks for fresh data, as a page load would.
@@ -42,8 +54,14 @@ export function useVisit(): Visit {
       window.scrollTo(0, 0)
     }
     function traverse() {
+      const saved = savedState()
       if (window.location.pathname !== path) show()
-      else if (window.history.state === null && fragmentState) window.history.replaceState(fragmentState, '')
+      else if (saved === null) saveState(viewState)
+      else {
+        // Update the values in place, so the page keeps its focus and scroll position.
+        viewState = saved
+        window.dispatchEvent(new Event('view-restored'))
+      }
     }
     document.addEventListener('click', follow)
     window.addEventListener('popstate', traverse)
@@ -57,14 +75,31 @@ export function useVisit(): Visit {
 
 // Keeps view state with its history entry, so Back, Forward and reload restore it.
 export function useHistoryState<T>(name: string, initial: T | (() => T)) {
-  const [value, setValue] = useState<T>(() => {
-    const saved = (window.history.state as Record<string, T> | null)?.[name]
+  function read() {
+    const saved = savedState()?.[name] as T | undefined
     return saved !== undefined ? saved : initial instanceof Function ? initial() : initial
+  }
+  const [value, setValue] = useState<T>(read)
+  useEffect(() => {
+    const restore = () => setValue(read())
+    window.addEventListener('view-restored', restore)
+    return () => window.removeEventListener('view-restored', restore)
   })
   return [value, (next: T) => {
-    window.history.replaceState({ ...window.history.state, [name]: next }, '')
+    saveState({ ...(savedState() ?? viewState), [name]: next })
     setValue(next)
   }] as const
+}
+
+// Text being edited, which starts over from the submitted text whenever that changes.
+export function useDraft(submitted: string) {
+  const [stored, setDraft] = useState({ submitted, text: submitted })
+  let draft = stored
+  if (draft.submitted !== submitted) {
+    draft = { submitted, text: submitted }
+    setDraft(draft)
+  }
+  return [draft.text, (text: string) => setDraft({ submitted, text })] as const
 }
 
 // Returns to the first page whenever the list being paged changes.

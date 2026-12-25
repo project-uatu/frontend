@@ -12,7 +12,10 @@ const maxAge = 60000
 const maxEntries = 100
 const resources = new Map<string, { schema: unknown; data: unknown; loadedAt: number }>()
 
+let generation = 0
+
 export function clearResources() {
+  generation++
   resources.clear()
 }
 
@@ -49,8 +52,10 @@ export function useResource<T>(url: string, schema: z.ZodType<T>) {
       if (!controller.signal.aborted) setState({ url, attempt, value, previous: undefined })
     }
     const hit = cached(url, schema)
+    const requestedIn = generation
     const load = hit?.status === 'ready' ? Promise.resolve(hit.data) : get(url, schema, controller.signal).then(data => {
-      if (!controller.signal.aborted) remember(url, schema, data)
+      // A response requested before the data was cleared may already be outdated.
+      if (!controller.signal.aborted && requestedIn === generation) remember(url, schema, data)
       return data
     })
     load.then(

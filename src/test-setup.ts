@@ -6,5 +6,5 @@ import { clearResources } from './useResource'
 afterEach(() => {
   cleanup()
   clearResources()
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState({}, '', '/')
 })

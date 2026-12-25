@@ -7,7 +7,7 @@ import {
 import type { Session } from './api'
 import { dateRange, defaultDates } from './history'
 import { clearResources, useResource } from './useResource'
-import { useHistoryState, usePageTitle, usePaging, useVisit } from './navigation'
+import { useDraft, useHistoryState, usePageTitle, usePaging, useVisit } from './navigation'
 import ChartBoundary from './ChartBoundary'
 import { forgeLabels, readableLabel } from './labels'
 import { AppearanceControl } from './Theme'
@@ -48,7 +48,7 @@ function DirectoryPage({ query }: { query: string }) {
 
 function Directory({ session }: { session: Session }) {
   const [query, setQuery] = useHistoryState('directory-query', '')
-  const [input, setInput] = useState(query)
+  const [input, setInput] = useDraft(query)
   usePageTitle('Employees')
   return <section className="panel">
     <div className="section-heading"><div><p className="eyebrow">Your organization</p><h1>Employees</h1></div>{session.user.canManageEmployees && <AddEmployee session={session} />}</div>
