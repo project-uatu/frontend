@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.1](https://github.com/project-uatu/frontend/compare/v0.2.0...v0.2.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* underline only the name when hovering over a person ([#7](https://github.com/project-uatu/frontend/issues/7)) ([837c4c1](https://github.com/project-uatu/frontend/commit/837c4c10d4cedc5ce56c62982596d9dede211607))
+
+
+### Performance Improvements
+
+* shrink the first load, avoid the dark mode flash and cancel abandoned requests ([#9](https://github.com/project-uatu/frontend/issues/9)) ([d823e80](https://github.com/project-uatu/frontend/commit/d823e807b8c4fd8cd91a08e901af66cde368eeba))
+
 ## [0.2.0](https://github.com/project-uatu/frontend/compare/v0.1.0...v0.2.0) (2026-12-25)
 
 
