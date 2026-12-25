@@ -235,6 +235,25 @@ describe('BFF session boundary', () => {
     expect(ranged.status).toBe(200)
     expect(upstream.mock.calls[1][0].searchParams.get('from')).toBe('2026-01-01T00:00:00Z')
   })
+  it('forwards only the listed organization project routes with encoded names', async () => {
+    const { base } = await start()
+    const path = '/api/projects/contributors?forge=gitlab.com&project=group%2Fsub%2Fapp%26x'
+    expect((await fetch(`${base}${path}`)).status).toBe(401)
+    const authenticated = await login(base)
+    const originalFetch = globalThis.fetch
+    const upstream = vi.fn(async (_url: URL) => Response.json({ data: [], page: { has_more: false } }))
+    vi.stubGlobal('fetch', upstream)
+    const request = (target: string) => originalFetch(`${base}${target}`, { headers: { Cookie: authenticated } })
+    expect((await request(path)).status).toBe(200)
+    expect(upstream.mock.calls[0][0].pathname).toBe('/v1/projects/contributors')
+    expect(upstream.mock.calls[0][0].searchParams.get('project')).toBe('group/sub/app&x')
+    expect((await request('/api/projects?sort=events&order=desc')).status).toBe(200)
+    expect(upstream.mock.calls[1][0].href).toBe('http://127.0.0.1:8080/v1/projects?sort=events&order=desc')
+    for (const unknown of ['/api/projects/', '/api/projects/other', '/api/constructor']) {
+      expect((await request(unknown)).status).toBe(404)
+    }
+    expect(upstream).toHaveBeenCalledTimes(2)
+  })
   it('redacts backend failures and never follows redirects', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { base } = await start()

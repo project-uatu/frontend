@@ -1,43 +1,37 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { peopleSchema } from './api'
 import EmployeeTable from './EmployeeTable'
 
-const person = { id: '00000000-0000-4000-8000-000000000001', display_name: 'Alex Rivera', created_at: '2025-01-01T00:00:00Z' }
-afterEach(() => vi.unstubAllGlobals())
+const person = {
+  id: '00000000-0000-4000-8000-000000000001', display_name: 'Alex Rivera', created_at: '2025-01-01T00:00:00Z',
+  sources: [{ source: 'github_commits', status: 'partial' as const, gap_count: 2, recorded_at: '2026-01-01T00:00:00Z' }],
+  project_count: 1200,
+}
 
-it('shows source coverage and counts all recorded project pages rather than the first page', async () => {
-  const requests: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    requests.push(url)
-    if (!url.includes('/projects')) return Response.json({ data: { ...person, sources: [{
-      source: 'github_commits', status: 'partial', gap_count: 2, recorded_at: '2026-01-01T00:00:00Z',
-    }] } })
-    return Response.json(url.includes('cursor=')
-      ? { data: [{ project: 'second/project', count: 20 }], page: { has_more: false } }
-      : { data: [{ project: 'first/project', count: 10 }], page: { has_more: true, next_cursor: 'next' } })
-  }))
+it('shows source coverage and the recorded project count', () => {
   render(<EmployeeTable people={[person]} />)
-  expect(screen.getByRole('status')).toHaveTextContent('Loading employee details')
-  expect(await screen.findByTitle('GitHub commits: Partial coverage; 2 gaps')).toBeVisible()
   const row = screen.getByRole('row', { name: /Alex Rivera/ })
-  expect(within(row).getByRole('cell', { name: '2' })).toHaveClass('numeric')
-  expect(requests).toContain(`/api/persons/${person.id}/projects?limit=500&cursor=next`)
-  expect(screen.getByRole('link', { name: /Alex Rivera/ })).toHaveAttribute('href', `/persons/${person.id}`)
+  expect(within(row).getByTitle('GitHub commits: Partial coverage; 2 gaps')).toBeVisible()
+  expect(within(row).getByRole('cell', { name: '1,200' })).toHaveClass('numeric')
+  expect(within(row).getByRole('link', { name: /Alex Rivera/ })).toHaveAttribute('href', `/persons/${person.id}`)
 })
 
-it('does not present failed enrichment as zero projects and supports retry', async () => {
-  let failing = true
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (failing) return Response.json({ error: { message: 'Source details unavailable' } }, { status: 503 })
-    return Response.json(url.includes('/projects')
-      ? { data: [], page: { has_more: false } }
-      : { data: { ...person, sources: [] } })
-  }))
-  render(<EmployeeTable people={[person]} />)
-  expect(await screen.findByText('Source details unavailable')).toBeVisible()
-  expect(screen.queryByRole('cell', { name: '0' })).not.toBeInTheDocument()
-  failing = false
-  fireEvent.click(screen.getByRole('button', { name: 'Retry details' }))
-  expect(await screen.findByRole('cell', { name: '0' })).toBeVisible()
-  expect(screen.getByText('No coverage reported')).toBeVisible()
+it('shows zero projects only when a source has been collected', () => {
+  render(<EmployeeTable people={[
+    { ...person, project_count: 0 },
+    { ...person, id: '00000000-0000-4000-8000-000000000002', display_name: 'Sam Chen', sources: [], project_count: 0 },
+  ]} />)
+  expect(within(screen.getByRole('row', { name: /Alex Rivera/ })).getByRole('cell', { name: '0' })).toBeVisible()
+  const uncollected = within(screen.getByRole('row', { name: /Sam Chen/ }))
+  expect(uncollected.getByText('No coverage reported')).toBeVisible()
+  expect(uncollected.getByRole('cell', { name: 'Not collected' })).toBeVisible()
+  expect(uncollected.queryByRole('cell', { name: '0' })).not.toBeInTheDocument()
+})
+
+it('rejects a roster without the combined fields instead of assuming zero', () => {
+  const page = { has_more: false }
+  expect(peopleSchema.safeParse({ data: [person], page }).success).toBe(true)
+  expect(peopleSchema.safeParse({ data: [{ ...person, project_count: undefined }], page }).success).toBe(false)
+  expect(peopleSchema.safeParse({ data: [{ ...person, sources: undefined }], page }).success).toBe(false)
 })
