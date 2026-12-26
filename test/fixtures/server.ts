@@ -188,6 +188,17 @@ backend.get('/v1/jobs', (req, res) => {
   const hasMore = start + limit < matching.length
   res.json({ data, page: { has_more: hasMore, ...(hasMore && { next_cursor: String(start + limit) }), totals } })
 })
+backend.get('/v1/organization/activity', (_req, res) => {
+  const start = '2026-01-01T00:00:00Z'
+  const middle = '2026-01-08T00:00:00Z'
+  const later = '2026-01-15T00:00:00Z'
+  const end = '2026-01-29T00:00:00Z'
+  res.json({ data: [
+    { start, end: middle, count: 12, coverage: { status: 'complete', from: start, to: middle, recorded_through: middle } },
+    { start: middle, end: later, count: 0, coverage: { status: 'unknown', from: middle, to: later } },
+    { start: later, end, count: 7, coverage: { status: 'partial', from: later, to: end, recorded_through: '2026-01-20T00:00:00Z' } },
+  ], page: { total: 19, coverage: { status: 'partial', from: start, to: '2026-02-01T00:00:00Z', recorded_through: '2026-01-20T00:00:00Z' } } })
+})
 backend.get('/v1/projects', (req, res) => {
   const search = String(req.query.q ?? '').toLowerCase()
   const direction = req.query.order === 'asc' ? 1 : -1

@@ -451,11 +451,12 @@ test('collection status shows progress and refreshes active jobs', async ({ page
       if (url.pathname.startsWith('/api/')) requests.push(url.pathname)
     })
     await page.goto('/map')
-    await expect(page.getByRole('heading', { name: 'Organization map', exact: true })).toBeVisible()
-    await expect(page.getByRole('img', { name: 'Projects and their top contributors' })).toBeVisible()
-    await expect(page.locator('.map-edge')).toHaveCount(3)
+    await expect(page.getByRole('heading', { name: 'Organization insights', exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Selected project and its top contributors' })).toBeVisible()
+    await expect(page.locator('.map-edge')).toHaveCount(2)
     await expect(page.getByRole('complementary', { name: 'Selected project details' })).toContainText('example/project')
-    expect(new Set(requests)).toEqual(new Set(['/api/projects']))
+    await expect(page.locator('.timeline-summary')).toBeVisible()
+    expect(new Set(requests)).toEqual(new Set(['/api/projects', '/api/organization/activity']))
     await page.getByRole('searchbox').fill('another/')
     await page.getByRole('button', { name: 'Search', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'another/project', exact: true })).toBeVisible()
@@ -475,7 +476,7 @@ test('collection status shows progress and refreshes active jobs', async ({ page
     }))
     await page.route('**/api/projects?*', route => route.fulfill({ json: { data: projects, page: { has_more: false, total: projects.length } } }))
     await page.goto('/map')
-    await expect(page.locator('.map-edge')).toHaveCount(4)
+    await expect(page.locator('.map-edge')).toHaveCount(1)
     const ratios = () => page.evaluate<number[]>(`(() => {
       const parse = value => (value.match(/[0-9.]+/g) || []).slice(0, 3).map(Number)
       const luminance = color => {
@@ -495,11 +496,22 @@ test('collection status shows progress and refreshes active jobs', async ({ page
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
       })
     })()`)
-    const passes = async () => (await ratios()).every(ratio => ratio >= 3)
-    await expect.poll(passes).toBe(true)
+    const passes = async () => {
+      const values = await ratios()
+      return values.length > 0 && values.every(ratio => ratio >= 3)
+    }
+    for (let index = 0; index < projects.length; index++) {
+      await page.locator('.map-project-picker button').nth(index).click()
+      await expect(page.getByRole('complementary', { name: 'Selected project details' })).toContainText(projects[index].project)
+      await expect.poll(passes).toBe(true)
+    }
     await page.emulateMedia({ colorScheme: 'dark' })
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    await expect.poll(passes).toBe(true)
+    for (let index = 0; index < projects.length; index++) {
+      await page.locator('.map-project-picker button').nth(index).click()
+      await expect(page.getByRole('complementary', { name: 'Selected project details' })).toContainText(projects[index].project)
+      await expect.poll(passes).toBe(true)
+    }
   })
 
   test('recovers from a missing chart chunk with a single reload', async ({ page }) => {

@@ -9,14 +9,16 @@ const collections: Record<string, string> = {
   '/projects': 'organizationProjects',
   '/projects/contributors': 'projectContributors',
   '/jobs': 'jobs',
+  '/organization/activity': 'organizationActivity',
 }
 const values: Record<string, string[]> = {
   include: ['sources', 'project_count', 'sources,project_count'],
   sort: ['contributors', 'events', 'project'],
   order: ['asc', 'desc'],
   status: ['queued', 'running', 'succeeded', 'failed', 'canceled'],
+  bucket: ['day', 'week', 'month'],
 }
-const maxLength: Record<string, number> = { cursor: 2048, project: 1000, forge: 253, person_id: 36 }
+const maxLength: Record<string, number> = { cursor: 2048, project: 1000, forge: 253, person_id: 36, bucket: 10 }
 const timestamp = z.iso.datetime({ offset: true })
 
 export function validateQuery(path: string, query: URLSearchParams): string | undefined {
@@ -26,6 +28,7 @@ export function validateQuery(path: string, query: URLSearchParams): string | un
     organizationProjects: ['q', 'sort', 'order', 'limit', 'cursor'],
     projectContributors: ['forge', 'project', 'limit', 'cursor'],
     jobs: ['person_id', 'status', 'limit', 'cursor'],
+    organizationActivity: ['from', 'to', 'bucket'],
     person: [],
     activity: ['from', 'to', 'source', 'kind', 'limit', 'cursor'],
     projects: ['from', 'to', 'limit', 'cursor'],
@@ -38,6 +41,7 @@ export function validateQuery(path: string, query: URLSearchParams): string | un
     if (values[key] && !values[key].includes(value)) return 'Unsupported query parameter value'
   }
   if (route === 'projectContributors' && (!query.get('forge') || !query.get('project'))) return 'Provide a forge and a project'
+  if (route === 'organizationActivity' && (!query.get('from') || !query.get('to'))) return 'Provide RFC3339 from and to timestamps'
   const personId = query.get('person_id')
   if (route === 'jobs' && query.has('person_id') && (!personId || !new RegExp(`^${uuid}$`, 'i').test(personId))) return 'Invalid person ID'
   const limit = query.get('limit')

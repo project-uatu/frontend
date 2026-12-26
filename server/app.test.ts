@@ -267,6 +267,18 @@ describe('BFF session boundary', () => {
     expect(upstream.mock.calls[0][0].searchParams.get('status')).toBe('running')
     expect((await originalFetch(`${base}/api/jobs/00000000-0000-4000-8000-000000000001`, { headers: { Cookie: authenticated } })).status).toBe(404)
   })
+  it('forwards organization activity queries with bounded dates and buckets', async () => {
+    const { base } = await start()
+    const authenticated = await login(base)
+    const originalFetch = globalThis.fetch
+    const upstream = vi.fn(async (_url: URL) => Response.json({ data: [], page: { total: 0, coverage: { status: 'unknown', from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z' } } }))
+    vi.stubGlobal('fetch', upstream)
+    const response = await originalFetch(`${base}/api/organization/activity?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00Z&bucket=week`, { headers: { Cookie: authenticated } })
+    expect(response.status).toBe(200)
+    expect(upstream.mock.calls[0][0].pathname).toBe('/v1/organization/activity')
+    expect(upstream.mock.calls[0][0].searchParams.get('bucket')).toBe('week')
+    expect((await originalFetch(`${base}/api/organization/activity?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00Z&bucket=year`, { headers: { Cookie: authenticated } })).status).toBe(400)
+  })
   it('cancels the backend request when the browser leaves', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { base } = await start()
