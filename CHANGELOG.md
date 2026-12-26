@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0](https://github.com/project-uatu/frontend/compare/v0.2.1...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* add an organization contribution connection map ([#12](https://github.com/project-uatu/frontend/issues/12)) ([79c41c8](https://github.com/project-uatu/frontend/commit/79c41c89e4e618a19fb0d17ba49ac1fa5f0437d5))
+* build table-first organization insights ([#14](https://github.com/project-uatu/frontend/issues/14)) ([755f958](https://github.com/project-uatu/frontend/commit/755f958aef4212edb664df4c9dfbd10349a0a8a7))
+* show collection progress and organization status ([#10](https://github.com/project-uatu/frontend/issues/10)) ([70aed86](https://github.com/project-uatu/frontend/commit/70aed861c7b9ba1cced5fc4bfbf9736b60ead826))
+
 ## [0.2.1](https://github.com/project-uatu/frontend/compare/v0.2.0...v0.2.1) (2026-12-25)
 
 
