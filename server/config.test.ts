@@ -19,6 +19,11 @@ describe('server configuration', () => {
     expect(loadConfig({ ...testEnv, OIDC_ADMIN_SUBJECTS: ' reader ' }).adminSubjects.has('reader')).toBe(true)
     expect(() => loadConfig({ ...testEnv, OIDC_ADMIN_SUBJECTS: 'outsider' })).toThrow('subset')
   })
+  it('disables identity administration by default and requires approved subjects', () => {
+    expect(loadConfig(testEnv).identityAdminSubjects.size).toBe(0)
+    expect(loadConfig({ ...testEnv, OIDC_IDENTITY_ADMIN_SUBJECTS: ' reader ' }).identityAdminSubjects.has('reader')).toBe(true)
+    expect(() => loadConfig({ ...testEnv, OIDC_IDENTITY_ADMIN_SUBJECTS: 'outsider' })).toThrow('subset')
+  })
   it('loads development configuration without exposing secret values in validation messages', () => {
     expect(loadConfig(testEnv).port).toBe(3000)
     expect(() => loadConfig({ ...testEnv, UATU_API_KEY: 'short' })).toThrow('at least 32 bytes')

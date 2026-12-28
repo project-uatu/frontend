@@ -127,6 +127,21 @@ main:focus-visible { outline-offset: -3px; }
 .map-detail > .secondary { margin-top: .75rem; }
 .map-data { margin-top: 1rem; }
 .map-data table small { display: block; color: var(--muted); font-size: .7rem; }
+.identity-administration { border-color: #d8cdea; }
+.identity-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.identity-actions button, .person-search-results button { padding: .45rem .65rem; border: 1px solid var(--border); border-radius: 7px; background: white; color: #44516c; font-size: .8rem; text-align: left; }
+.identity-actions button:hover:not(:disabled), .person-search-results button:hover:not(:disabled) { background: #f0f3fc; box-shadow: none; }
+.identity-actions button[aria-pressed="true"], .person-search-results button[aria-pressed="true"] { border-color: #9daaf0; background: #edf0fc; color: #25375e; }
+.identity-form { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.identity-form h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.identity-form fieldset { display: grid; gap: .75rem; margin: 1rem 0; padding: 0; border: 0; }
+.identity-form label { display: grid; gap: .25rem; color: var(--muted); font-size: .8rem; }
+.identity-form input, .identity-form select, .identity-form textarea, .person-search input { padding: .45rem .6rem; border: 1px solid var(--border); border-radius: 6px; background: white; color: inherit; font: inherit; }
+.identity-form textarea { resize: vertical; }
+.person-search { margin: 1rem 0; }
+.person-search-results { display: grid; gap: .4rem; max-height: 240px; margin: .75rem 0; padding: 0; overflow: auto; list-style: none; }
+.person-search-results button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; }
+.person-search-results small { color: var(--muted); font-size: .65rem; overflow-wrap: anywhere; }
 .collection-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; margin: 1.25rem 0; }
 .collection-totals div { padding: .75rem; border: 1px solid var(--border); border-radius: 8px; background: #fafbfe; }
 .collection-totals dt { color: var(--muted); font-size: .75rem; }
@@ -348,6 +363,15 @@ summary { cursor: pointer; color: var(--accent); font-size: .8rem; font-weight: 
 :root[data-theme="dark"] .map-person-node { fill: #263253; stroke: #3a4870; }
 :root[data-theme="dark"] .map-person-nodes .map-node-mark { fill: #becbff; }
 :root[data-theme="dark"] .map-node-label { fill: #dbe3f2; }
+:root[data-theme="dark"] .identity-administration { border-color: #51456b; }
+:root[data-theme="dark"] .identity-actions button,
+:root[data-theme="dark"] .person-search-results button { background: #202d43; color: #d0dbef; border-color: #43516b; }
+:root[data-theme="dark"] .identity-actions button[aria-pressed="true"],
+:root[data-theme="dark"] .person-search-results button[aria-pressed="true"] { background: #273556; color: #e2e9fb; }
+:root[data-theme="dark"] .identity-form input,
+:root[data-theme="dark"] .identity-form select,
+:root[data-theme="dark"] .identity-form textarea,
+:root[data-theme="dark"] .person-search input { background: #172133; color: #dbe3f2; border-color: #43516b; }
 :root[data-theme="dark"] .collection-totals div { background: #131d2f; }
 :root[data-theme="dark"] .job-state.running { color: #b8cbff; background: #203452; border-color: #3b5385; }
 :root[data-theme="dark"] .job-state.queued { color: #f0d496; background: #3b3221; border-color: #6a5732; }

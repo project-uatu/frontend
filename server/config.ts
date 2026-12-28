@@ -12,6 +12,7 @@ export interface Config {
   clientSecret: string
   allowedSubjects: Set<string>
   adminSubjects: Set<string>
+  identityAdminSubjects: Set<string>
   trustProxy: boolean
 }
 
@@ -59,6 +60,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   if ([...adminSubjects].some(subject => !allowedSubjects.has(subject))) {
     throw new Error('OIDC_ADMIN_SUBJECTS must be a subset of OIDC_ALLOWED_SUBJECTS')
   }
+  const identityAdminSubjects = new Set((env.OIDC_IDENTITY_ADMIN_SUBJECTS ?? '').split(',').map(s => s.trim()).filter(Boolean))
+  if ([...identityAdminSubjects].some(subject => !allowedSubjects.has(subject))) {
+    throw new Error('OIDC_IDENTITY_ADMIN_SUBJECTS must be a subset of OIDC_ALLOWED_SUBJECTS')
+  }
   if (env.TRUST_PROXY && !['true', 'false'].includes(env.TRUST_PROXY)) {
     throw new Error('TRUST_PROXY must be true or false')
   }
@@ -76,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     clientSecret: required(env, 'OIDC_CLIENT_SECRET'),
     allowedSubjects,
     adminSubjects,
+    identityAdminSubjects,
     trustProxy: env.TRUST_PROXY === 'true',
   }
 }

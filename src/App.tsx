@@ -17,6 +17,7 @@ import { CollectionStatusPage, PersonCollection } from './CollectionStatus'
 import { DateFilter } from './DateFilter'
 import AddEmployee from './AddEmployee'
 import EmployeeTable from './EmployeeTable'
+import IdentityAdministration from './IdentityAdministration'
 import { initials } from './identity'
 import { EmptyState, Result, Skeleton } from './Feedback'
 import Pager from './Pager'
@@ -194,9 +195,11 @@ function ProfileData({ id }: { id: string }) {
   </>
 }
 
-function Person({ id }: { id: string }) {
+function Person({ id, session }: { id: string; session: Session }) {
   const profile = useResource(`/api/persons/${id}`, personSchema)
-  usePageTitle(profile.result.status === 'ready' ? profile.result.data.data.display_name || profile.result.data.data.id : 'Contributor profile')
+  const profileData = profile.result.status === 'ready' ? profile.result.data : profile.previous
+  const profileResult = profile.result.status === 'loading' && profileData ? { status: 'ready', data: profileData } as const : profile.result
+  usePageTitle(profileData?.data.display_name || profileData?.data.id || 'Contributor profile')
   useEffect(() => {
     // Start chart downloads alongside the data. ChartBoundary reports failures when a chart renders.
     void Promise.allSettled([loadHistoryChart(), loadProjectChart()])
@@ -204,7 +207,7 @@ function Person({ id }: { id: string }) {
   return <>
     <section className="panel profile-header">
       <div className="profile-back"><a className="back-link" href="/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m12 5-7 7 7 7M5 12h14" /></svg>Back to employees</a></div>
-      <Result {...profile} loading={<Skeleton variant="profile" label="Loading contributor profile..." />}>{data => <>
+      <Result result={profileResult} retry={profile.retry} loading={<Skeleton variant="profile" label="Loading contributor profile..." />}>{data => <>
         <div className="profile-identity">
           <span className="avatar profile-avatar" aria-hidden="true">{initials(data.data.display_name || '?')}</span>
           <div><p className="eyebrow">Contributor profile</p>
@@ -222,7 +225,7 @@ function Person({ id }: { id: string }) {
         </nav>
       </>}</Result>
     </section>
-    {profile.result.status === 'ready' && <><PersonCollection id={id} /><ProfileData id={id} /></>}
+    {profileData && <><IdentityAdministration session={session} person={profileData.data} /><PersonCollection id={id} /><ProfileData id={id} /></>}
   </>
 }
 
@@ -270,7 +273,7 @@ function Authenticated({ session, signOut }: { session: Session; signOut: () => 
     </aside>
     <main className="dashboard" key={visit} ref={main} tabIndex={-1} aria-label={pageName}>
       {error && <p role="alert">{error}</p>}
-      {path === '/' ? <Directory session={session} /> : path === '/profile' ? <AccountProfile session={session} /> : path === '/projects' ? <ProjectsDirectory /> : path === '/map' ? <OrganizationMap /> : path === '/status' ? <CollectionStatusPage /> : match ? <Person id={match[1]} /> : <NotFound />}
+      {path === '/' ? <Directory session={session} /> : path === '/profile' ? <AccountProfile session={session} /> : path === '/projects' ? <ProjectsDirectory /> : path === '/map' ? <OrganizationMap /> : path === '/status' ? <CollectionStatusPage /> : match ? <Person id={match[1]} session={session} /> : <NotFound />}
     </main>
   </>
 }

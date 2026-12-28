@@ -27,12 +27,12 @@ afterEach(async () => {
     server.closeAllConnections()
   })))
 })
-async function start(subject = 'reader', store: session.Store = new session.MemoryStore(), adminSubjects: string[] = []) {
+async function start(subject = 'reader', store: session.Store = new session.MemoryStore(), adminSubjects: string[] = [], identityAdminSubjects: string[] = []) {
   const provider: IdentityProvider = {
     authorizationUrl: vi.fn(async () => new URL('https://idp.example/authorize')),
     authenticate: vi.fn(async () => ({ subject, name: 'OSPO reader' })),
   }
-  const app = createApp({ ...config, adminSubjects: new Set(adminSubjects) }, store, provider)
+  const app = createApp({ ...config, adminSubjects: new Set(adminSubjects), identityAdminSubjects: new Set(identityAdminSubjects) }, store, provider)
   finishApp(app)
   const server = app.listen(0, '127.0.0.1')
   servers.push(server)
@@ -63,6 +63,14 @@ describe('BFF session boundary', () => {
     expect(response.status).toBe(401)
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(response.headers.get('x-request-id')).toBeTruthy()
+  })
+  it('exposes identity administration independently from onboarding permission', async () => {
+    const { base } = await start('reader', new session.MemoryStore(), [], ['reader'])
+    const authenticated = await login(base)
+    const response = await fetch(`${base}/auth/session`, { headers: { Cookie: authenticated } })
+    const body = z.object({ user: z.object({ canManageEmployees: z.boolean(), canManageIdentities: z.boolean() }) }).parse(await response.json())
+    expect(body.user.canManageEmployees).toBe(false)
+    expect(body.user.canManageIdentities).toBe(true)
   })
   it('rejects unsolicited callbacks and unapproved identities', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -328,5 +336,112 @@ describe('BFF session boundary', () => {
     const response = await originalFetch(`${base}/api/persons`, { headers: { Cookie: authenticated } })
     expect(response.status).toBe(502)
     expect(await response.text()).not.toContain('sensitive')
+  })
+})
+
+describe('identity administration', () => {
+  const source = '00000000-0000-4000-8000-000000000001'
+  const target = '00000000-0000-4000-8000-000000000002'
+  const realFetch = globalThis.fetch
+
+  async function context(identityAdmins = ['reader']) {
+    const { base } = await start('reader', new session.MemoryStore(), [], identityAdmins)
+    const cookie = await login(base)
+    const response = await realFetch(`${base}/auth/session`, { headers: { Cookie: cookie } })
+    const sessionBody = await response.json() as { csrf: string }
+    return { base, cookie, csrf: sessionBody.csrf }
+  }
+
+  function request(base: string, cookie: string, csrf: string, operation: string, body: unknown, headers: Record<string, string> = {}) {
+    return realFetch(`${base}/api/persons/${source}/${operation}`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookie, Origin: config.appUrl.origin, 'X-CSRF-Token': csrf,
+        'Content-Type': 'application/json', 'Idempotency-Key': 'identity-test-key', ...headers,
+      },
+      body: JSON.stringify(body),
+    })
+  }
+
+  it('allows identity admins and forwards merge operations with idempotency', async () => {
+    const { base, cookie, csrf } = await context()
+    const upstream = vi.fn(async (_url: URL, _options: RequestInit) => Response.json({ data: { operation_id: '00000000-0000-4000-8000-000000000009' } }, { status: 201 }))
+    vi.stubGlobal('fetch', upstream)
+    const response = await request(base, cookie, csrf, 'merge', { target_person_id: target })
+    expect(response.status).toBe(201)
+    expect(upstream.mock.calls[0][0].pathname).toBe(`/v1/persons/${source}/merge`)
+    const [, init] = upstream.mock.calls[0]!
+    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('identity-test-key')
+    expect(JSON.parse(init.body as string)).toEqual({ target_person_id: target })
+  })
+
+  it('rejects non-admins and invalid CSRF without contacting the backend', async () => {
+    const admin = await context()
+    const nonAdmin = await context([])
+    const upstream = vi.fn()
+    vi.stubGlobal('fetch', upstream)
+    expect((await request(nonAdmin.base, nonAdmin.cookie, nonAdmin.csrf, 'merge', { target_person_id: target })).status).toBe(403)
+    expect((await request(admin.base, admin.cookie, 'wrong', 'merge', { target_person_id: target })).status).toBe(403)
+    expect(upstream).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['identity-claims', { kind: 'login', value: 'alice' }],
+    ['rename', { account_id: '12345', login: 'new-login' }],
+    ['split', { keys: [{ kind: 'login', value: 'alice' }] }],
+  ])('forwards %s operations', async (operation, body) => {
+    const { base, cookie, csrf } = await context()
+    const upstream = vi.fn(async (_url: URL) => Response.json({ data: { operation_id: '00000000-0000-4000-8000-000000000009' } }, { status: 201 }))
+    vi.stubGlobal('fetch', upstream)
+    expect((await request(base, cookie, csrf, operation, body)).status).toBe(201)
+    expect(upstream.mock.calls[0]![0].pathname).toBe(`/v1/persons/${source}/${operation}`)
+  })
+
+  it.each([
+    ['identity-claims', { kind: 'login', value: 'alice', disposition: 'accepted' }],
+    ['identity-claims', { kind: 'email', value: 'a@example.com', forge: 'github.com' }],
+    ['split', { keys: [{ kind: 'email', value: 'a@example.com', forge: 'github.com' }] }],
+    ['merge', { target_person_id: source }],
+  ])('rejects invalid %s payloads', async (operation, body) => {
+    const { base, cookie, csrf } = await context()
+    const upstream = vi.fn()
+    vi.stubGlobal('fetch', upstream)
+    expect((await request(base, cookie, csrf, operation, body)).status).toBe(400)
+    expect(upstream).not.toHaveBeenCalled()
+  })
+
+  it('requires idempotency keys and valid JSON', async () => {
+    const { base, cookie, csrf } = await context()
+    const upstream = vi.fn()
+    vi.stubGlobal('fetch', upstream)
+    expect((await request(base, cookie, csrf, 'merge', { target_person_id: target }, { 'Idempotency-Key': '' })).status).toBe(400)
+    const response = await realFetch(`${base}/api/persons/${source}/merge`, {
+      method: 'POST', headers: { Cookie: cookie, Origin: config.appUrl.origin, 'X-CSRF-Token': csrf, 'Content-Type': 'application/json', 'Idempotency-Key': 'key' }, body: '{',
+    })
+    expect(response.status).toBe(400)
+    expect(upstream).not.toHaveBeenCalled()
+  })
+
+  it('maps conflicts and unconfirmed operations safely', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { base, cookie, csrf } = await context()
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: { message: 'sensitive' } }, { status: 409 })))
+    const conflict = await request(base, cookie, csrf, 'merge', { target_person_id: target })
+    expect(conflict.status).toBe(409)
+    expect(await conflict.text()).not.toContain('sensitive')
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    const failed = await request(base, cookie, csrf, 'merge', { target_person_id: target })
+    expect(failed.status).toBe(502)
+  })
+
+  it('preserves replay responses and validates operation responses', async () => {
+    const { base, cookie, csrf } = await context()
+    const body = { data: { operation_id: '00000000-0000-4000-8000-000000000009', normalizer_version: 2 } }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(body, { status: 200 })))
+    const replay = await request(base, cookie, csrf, 'merge', { target_person_id: target })
+    expect(replay.status).toBe(200)
+    expect(await replay.json()).toEqual(body)
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ data: {} })))
+    expect((await request(base, cookie, csrf, 'merge', { target_person_id: target })).status).toBe(502)
   })
 })
