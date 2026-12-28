@@ -90,7 +90,7 @@ function MergeForm({ session, person }: { session: Session; person: TrackedPerso
   }
   return <form className="identity-form" onSubmit={submit}>
     <h3>Merge person</h3><p className="muted">Merge this person into an existing target. Raw evidence is preserved, and re-normalization is queued.</p>
-    <PersonSearch onSelect={setTarget} selected={target} />
+    <PersonSearch onSelect={setTarget} selected={target} excludePersonId={person.id} />
     {formError && <p role="alert">{formError}</p>}
     <button type="submit" disabled={operation.busy}>Merge into selected person</button>
     <OperationStatus {...operation} />
@@ -130,7 +130,7 @@ function SplitForm({ session, person }: { session: Session; person: TrackedPerso
       {keys.length > 1 && <button type="button" className="secondary" onClick={() => setKeys(current => current.filter((_, position) => position !== index))}>Remove key</button>}
     </fieldset>)}
     <button type="button" className="secondary" onClick={() => setKeys(current => [...current, { kind: 'login', value: '', forge: 'github.com' }])}>Add identity key</button>
-    <PersonSearch allowNew onNew={() => { setTarget(undefined); setTargetMode('new') }} onSelect={person => { setTarget(person); setTargetMode('existing') }} selected={target} />
+    <PersonSearch allowNew excludePersonId={person.id} onNew={() => { setTarget(undefined); setTargetMode('new') }} onSelect={person => { setTarget(person); setTargetMode('existing') }} selected={target} />
     {targetMode === 'new' && <label>New person display name (optional)<input maxLength={200} value={displayName} onChange={event => setDisplayName(event.target.value)} /></label>}
     {formError && <p role="alert">{formError}</p>}
     <button type="submit" disabled={operation.busy}>Submit split</button>

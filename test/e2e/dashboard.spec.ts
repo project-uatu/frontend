@@ -529,6 +529,8 @@ test('collection status shows progress and refreshes active jobs', async ({ page
     await page.getByRole('button', { name: 'Merge person' }).click()
     await page.locator('.person-search').getByLabel('Find a person').fill('Sam')
     await page.locator('.person-search').getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page.locator('.person-search-results').getByRole('button', { name: /Sam Chen/ })).toBeVisible()
+    await expect(page.locator('.person-search-results').getByRole('button', { name: /Alex Rivera/ })).toHaveCount(0)
     await page.locator('.person-search-results').getByRole('button', { name: /Sam Chen/ }).click()
     await page.getByRole('button', { name: 'Merge into selected person' }).click()
     await expect(page.getByText(/Identity operation accepted/)).toBeVisible()

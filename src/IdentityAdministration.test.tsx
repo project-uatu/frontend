@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Session } from './api'
 import IdentityAdministration from './IdentityAdministration'
@@ -14,7 +14,7 @@ function mockFetch(operationHandler?: () => Response | Promise<Response>) {
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const url = new URL(path, 'http://127.0.0.1')
     requests.push({ url, init })
-    if (url.pathname === '/api/persons') return Response.json({ data: [target], page: { has_more: false } })
+    if (url.pathname === '/api/persons') return Response.json({ data: [person, target], page: { has_more: false } })
     if (operationHandler) return operationHandler()
     return operationResponse()
   }))
@@ -72,7 +72,9 @@ it('merges into a person selected through search', async () => {
   mockFetch()
   render(<IdentityAdministration session={admin} person={person} />)
   fireEvent.click(screen.getByRole('button', { name: 'Merge person' }))
-  fireEvent.click(await screen.findByRole('button', { name: /Sam Chen/ }))
+  const results = await screen.findByRole('list')
+  expect(within(results).queryByRole('button', { name: /Alex Rivera/ })).not.toBeInTheDocument()
+  fireEvent.click(await within(results).findByRole('button', { name: /Sam Chen/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Merge into selected person' }))
   expect(await screen.findByText(/Identity operation accepted/)).toBeVisible()
   const call = requests.find(request => request.url.pathname.endsWith('/merge'))
