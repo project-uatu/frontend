@@ -49,7 +49,10 @@ export function useResource<T>(url: string, schema: z.ZodMiniType<T>) {
   useEffect(() => {
     const controller = new AbortController()
     const settle = (value: Resource<T>) => {
-      if (!controller.signal.aborted) setState({ url, attempt, value, previous: undefined })
+      if (!controller.signal.aborted) setState(current => ({
+        url, attempt, value,
+        previous: value.status === 'error' ? current.value.status === 'ready' ? current.value.data : current.previous : undefined,
+      }))
     }
     const hit = cached(url, schema)
     const requestedIn = generation
@@ -68,6 +71,15 @@ export function useResource<T>(url: string, schema: z.ZodMiniType<T>) {
     )
     return () => controller.abort()
   }, [url, schema, attempt])
+  useEffect(() => {
+    if (!url.startsWith('/api/')) return
+    const refresh = () => {
+      resources.delete(url)
+      setAttempt(value => value + 1)
+    }
+    window.addEventListener('identity-changed', refresh)
+    return () => window.removeEventListener('identity-changed', refresh)
+  }, [url])
   const retry = useCallback(() => {
     // A manual refresh and a poll must not reuse the response they are refreshing.
     resources.delete(url)

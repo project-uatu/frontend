@@ -514,6 +514,33 @@ test('collection status shows progress and refreshes active jobs', async ({ page
     }
   })
 
+  test('identity administration supports claims and merges for admins', async ({ page }) => {
+    const operations: { url: string; headers: Record<string, string> }[] = []
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().includes('/api/persons/')) operations.push({ url: request.url(), headers: request.headers() })
+    })
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Alex Rivera' }).click()
+    await expect(page.getByRole('heading', { name: 'Identity administration' })).toBeVisible()
+    await page.getByRole('button', { name: 'Claim identity' }).click()
+    await page.getByLabel('Value', { exact: true }).fill('new-login')
+    await page.getByRole('button', { name: 'Submit claim' }).click()
+    await expect(page.getByText(/Identity operation accepted/)).toBeVisible()
+    await page.getByRole('button', { name: 'Merge person' }).click()
+    await page.locator('.person-search').getByLabel('Find a person').fill('Sam')
+    await page.locator('.person-search').getByRole('button', { name: 'Search', exact: true }).click()
+    await page.locator('.person-search-results').getByRole('button', { name: /Sam Chen/ }).click()
+    await page.getByRole('button', { name: 'Merge into selected person' }).click()
+    await expect(page.getByText(/Identity operation accepted/)).toBeVisible()
+    expect(operations).toHaveLength(2)
+    expect(operations[0].url).toContain('/identity-claims')
+    expect(operations[1].url).toContain('/merge')
+    for (const operation of operations) {
+      expect(operation.headers['idempotency-key']).toBeTruthy()
+      expect(operation.headers['x-csrf-token']).toBeTruthy()
+    }
+  })
+
   test('recovers from a missing chart chunk with a single reload', async ({ page }) => {
     await page.goto('/')
     let missing = true

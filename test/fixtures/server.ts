@@ -22,6 +22,7 @@ const config = loadConfig({
   OIDC_CLIENT_SECRET: 'fixture-client-secret',
   OIDC_ALLOWED_SUBJECTS: 'ospo-reader',
   OIDC_ADMIN_SUBJECTS: 'ospo-reader',
+  OIDC_IDENTITY_ADMIN_SUBJECTS: 'ospo-reader',
 })
 const { privateKey, publicKey } = await generateKeyPair('RS256')
 const jwk = { ...await exportJWK(publicKey), kid: 'fixture-signing-key', use: 'sig', alg: 'RS256' }
@@ -147,19 +148,27 @@ backend.post('/v1/persons', (req, res) => {
     job: { id: '00000000-0000-4000-8000-000000000005', status: 'queued' },
   } })
 })
+for (const operation of ['identity-claims', 'rename', 'split', 'merge']) {
+  backend.post(`/v1/persons/:id/${operation}`, (req, res) => {
+    if (!req.headers['idempotency-key']) { res.status(400).json({ error: { message: 'Idempotency key required' } }); return }
+    res.status(201).json({ data: { operation_id: '00000000-0000-4000-8000-000000000009', normalizer_version: 2, collection_job_ids: ['00000000-0000-4000-8000-000000000010'] } })
+  })
+}
 backend.get('/v1/persons', (req, res) => {
   if (req.query.q === '') {
     res.status(400).json({ error: { message: 'q must not be empty' } })
     return
   }
-  if (req.query.q && !person.display_name.toLowerCase().includes(String(req.query.q).toLowerCase())) {
+  const search = String(req.query.q ?? '').toLowerCase()
+  const matching = [person, sam].filter(item => !search || item.display_name.toLowerCase().includes(search))
+  if (matching.length === 0) {
     res.json({ data: [], page: { has_more: false } })
     return
   }
   const included = req.query.include === 'sources,project_count'
-  res.json(req.query.cursor
-    ? { data: [{ ...sam, ...(included && { sources: [], project_count: 2 }) }], page: { has_more: false } }
-    : { data: [{ ...person, ...(included && { sources: [source], project_count: 1 }) }], page: { has_more: true, next_cursor: 'second-page' } })
+  const selected = req.query.cursor ? matching[1] ?? matching[0]! : matching[0]!
+  const hasMore = !req.query.cursor && matching.length > 1
+  res.json({ data: [{ ...selected, ...(included && (selected.id === person.id ? { sources: [source], project_count: 1 } : { sources: [], project_count: 2 })) }], page: { has_more: hasMore, ...(hasMore && { next_cursor: 'second-page' }) } })
 })
 // Alex and Sam share one event in example/project, so its total is below the sum of theirs.
 const projects = [

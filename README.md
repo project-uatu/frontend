@@ -54,6 +54,14 @@ reasons come from backend 0.4.0 or later. Failure reasons and repository names
 are not exposed. Counts are jobs, not people, because a person can have one job
 per source.
 
+Employee profiles also include an **Identity administration** panel for subjects in
+`OIDC_IDENTITY_ADMIN_SUBJECTS`. It supports identity claims, login renames, merges,
+and splits, with confirmation, idempotent retries, and post-operation refreshes.
+This permission is independent of employee-onboarding permission: the same OIDC
+user can hold both capabilities and uses one login. The panel is hidden and its
+routes are rejected when no identity admins are configured. Identity operations
+require backend 0.5.0 or later; privacy takedown is not included in this panel.
+
 ## Architecture
 
 React and Vite provide the browser application. An Express backend-for-frontend
@@ -231,6 +239,8 @@ Configure `.env.integration` using `.env.example` as a starting point:
 | `OIDC_CLIENT_ID` | `fixture-client` |
 | `OIDC_CLIENT_SECRET` | `fixture-client-secret` (test provider only) |
 | `OIDC_ALLOWED_SUBJECTS` | `ospo-reader` |
+| `OIDC_ADMIN_SUBJECTS` | `ospo-reader` (optional; enables employee onboarding) |
+| `OIDC_IDENTITY_ADMIN_SUBJECTS` | `ospo-reader` (optional; enables identity administration) |
 
 Generate `UATU_API_KEY` and `SESSION_SECRET` separately with
 `openssl rand -hex 32`, and restrict the file to its owner (`chmod 600`).
@@ -259,7 +269,7 @@ export GITHUB_TOKEN
 docker run --rm --network uatu-frontend-integration \
   --env UATU_DATABASE_URL='postgres://uatu:local-only@uatu-frontend-integration-db:5432/uatu?sslmode=disable' \
   --env UATU_FORGES=github.com --env GITHUB_TOKEN \
-  ghcr.io/project-uatu/backend:0.4.0 collect <github-login>
+  ghcr.io/project-uatu/backend:0.5.0 collect <github-login>
 unset GITHUB_TOKEN
 ```
 
@@ -325,7 +335,7 @@ Project counts represent recorded events, not commits alone. Coverage gaps and
 missing data remain visible rather than being presented as inactivity.
 
 Browser response schemas follow the backend
-[OpenAPI contract](https://github.com/project-uatu/backend/blob/v0.4.0/docs/openapi/v1.yaml).
+[OpenAPI contract](https://github.com/project-uatu/backend/blob/v0.5.0/docs/openapi/v1.yaml).
 Collection status uses only the job-list endpoint; it does not infer collector
 health or expose failure reasons.
 
@@ -336,6 +346,7 @@ upgrading every backend replica first: older ones do not provide the job-list
 endpoint. The directory and Projects pages still use the combined endpoints from
 backend 0.3.0. The Organization insights timeline additionally requires a backend
 release with the organization activity aggregate described in backend issue #63.
+Identity administration requires backend 0.5.0 or later.
 
 Build with development dependencies installed, then run `yarn start` under
 Node 24 with `dist/`, `server/`, `package.json`, and runtime dependencies present.

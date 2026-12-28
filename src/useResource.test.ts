@@ -90,6 +90,15 @@ it('polls active resources and stops when they finish', async () => {
   expect(calls).toBe(2)
 })
 
+it('refreshes API resources but not session checks after identity changes', async () => {
+  await load('/api/a')
+  await load('/auth/session')
+  expect(fetches).toHaveLength(2)
+  act(() => { window.dispatchEvent(new Event('identity-changed')) })
+  await waitFor(() => expect(fetches).toHaveLength(3))
+  expect(fetches.at(-1)).toBe('/api/a')
+})
+
 it('does not reuse failures', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: { message: 'Unavailable' } }, { status: 503 })))
   const { result } = renderHook(() => useResource('/api/a', schema))

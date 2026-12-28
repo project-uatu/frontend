@@ -17,7 +17,7 @@ const source = z.object({
   to: z.optional(z.string()),
 })
 export const sessionSchema = z.object({
-  user: z.object({ name: z.string(), canManageEmployees: z._default(z.boolean(), false) }),
+  user: z.object({ name: z.string(), canManageEmployees: z._default(z.boolean(), false), canManageIdentities: z.optional(z.boolean()) }),
   csrf: z.string(),
 })
 export const peopleSchema = z.object({
@@ -25,6 +25,13 @@ export const peopleSchema = z.object({
   page,
 })
 export const personSchema = z.object({ data: z.extend(person, { sources: z.array(source) }) })
+export const personSummarySchema = z.object({ data: z.array(person), page })
+const identityOperationResult = z.object({
+  operation_id: z.uuid(),
+  normalizer_version: z.optional(z.int().check(z.nonnegative())),
+  collection_job_ids: z.optional(z.array(z.uuid())),
+})
+export const identityOperationSchema = z.object({ data: identityOperationResult })
 export const countsSchema = z.object({
   data: z.array(z.object({
     forge_instance_id: z.uuid(),
@@ -125,6 +132,8 @@ export const organizationActivitySchema = z.object({
   })),
   page: z.object({ total: count, coverage }),
 })
+export type PersonSummary = z.infer<typeof personSummarySchema>['data'][number]
+export type IdentityOperationResult = z.infer<typeof identityOperationResult>
 export type OrganizationProject = z.infer<typeof organizationProject>
 export type CollectionJob = z.infer<typeof collectionJobSchema>
 export type Session = z.infer<typeof sessionSchema>
