@@ -39,13 +39,30 @@ it('shows organization totals, progress, people and waiting states', async () =>
   render(<CollectionJobs organization />)
   expect(await screen.findByText(/12 of 50 repositories/)).toBeVisible()
   expect(screen.getByText(/Waiting for a rate limit/)).toBeVisible()
-  expect(screen.getByText(/no failure reason is exposed/)).toBeVisible()
+  expect(screen.getByText('1 of 10 attempts used')).toBeVisible()
   expect(screen.getAllByRole('link', { name: 'Alex Rivera' })[0]).toHaveAttribute('href', `/persons/${alex.id}`)
   const summary = screen.getByLabelText('Latest jobs by status')
   expect(within(summary).getByText('Running')).toBeVisible()
   expect(within(summary).getByText('Running').nextElementSibling).toHaveTextContent('1')
   expect(requests[0].pathname).toBe('/api/jobs')
   expect(requests[0].searchParams.get('limit')).toBe('25')
+})
+
+it('limits retries to collection admins and keeps the profile usable after a rejected request', async () => {
+  const failed = job({ source: 'github_history', status: 'failed', progress: undefined })
+  respond(url => url.pathname.endsWith('/retry') ? new Response(null, { status: 429 }) : response([failed]))
+  const session = { user: { name: 'Admin', canManageEmployees: true, canManageIdentities: true }, csrf: 'csrf' }
+  const { rerender } = render(<CollectionJobs personId={alex.id} session={session} />)
+  expect(await screen.findByText('Failed')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Retry collection/ })).toBeNull()
+  rerender(<CollectionJobs personId={alex.id} session={{ ...session, user: { ...session.user, canRetryCollection: true } }} />)
+  const button = screen.getByRole('button', { name: /Retry collection for Alex Rivera on github.com/ })
+  expect(button).toHaveTextContent(/^Retry$/)
+  fireEvent.click(button)
+  expect(button).toBeDisabled()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests')
+  expect(button).toBeEnabled()
+  expect(requests.at(-1)?.pathname).toBe(`/api/jobs/${failed.id}/retry`)
 })
 
 it('filters a person and pages through the job list', async () => {

@@ -54,6 +54,14 @@ reasons come from backend 0.4.0 or later. Failure reasons and repository names
 are not exposed. Counts are jobs, not people, because a person can have one job
 per source.
 
+Set `OIDC_COLLECTION_ADMIN_SUBJECTS` to a comma-separated subset of
+`OIDC_ALLOWED_SUBJECTS` to enable **Retry collection** on `/status` and employee
+profiles. This permission is independent of onboarding and identity administration
+and defaults to disabled. For failed GitHub, GitLab.com and Codeberg history jobs,
+the BFF checks the job and requests a sync for its person and forge (backend 0.6.0).
+Repeated requests for the same failed job share an idempotency key. The backend
+chooses the scan mode from checkpoints. Commit scans require separate backend support.
+
 Employee profiles also include an **Identity administration** panel for subjects in
 `OIDC_IDENTITY_ADMIN_SUBJECTS`. It supports identity claims, login renames, merges,
 and splits, with confirmation, idempotent retries, and post-operation refreshes.

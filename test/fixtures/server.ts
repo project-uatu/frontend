@@ -23,6 +23,7 @@ const config = loadConfig({
   OIDC_ALLOWED_SUBJECTS: 'ospo-reader',
   OIDC_ADMIN_SUBJECTS: 'ospo-reader',
   OIDC_IDENTITY_ADMIN_SUBJECTS: 'ospo-reader',
+  OIDC_COLLECTION_ADMIN_SUBJECTS: 'ospo-reader',
 })
 const { privateKey, publicKey } = await generateKeyPair('RS256')
 const jwk = { ...await exportJWK(publicKey), kid: 'fixture-signing-key', use: 'sig', alg: 'RS256' }
@@ -185,6 +186,15 @@ const jobs = [
   { id: '00000000-0000-4000-8000-000000000013', person_id: sam.id, source: 'github_history', status: 'succeeded', attempts: 1, max_attempts: 10, created_at: now, updated_at: now, forge: 'github.com', display_name: sam.display_name, scan_mode: 'backfill' },
   { id: '00000000-0000-4000-8000-000000000014', person_id: sam.id, source: 'github_commits', status: 'failed', attempts: 10, max_attempts: 10, created_at: now, updated_at: now, forge: 'github.com', display_name: sam.display_name, scan_mode: 'backfill', progress: { stage: 'commits', completed: 12, total: 50 } },
 ]
+const failedHistory = { ...jobs[2], id: '00000000-0000-4000-8000-000000000015', source: 'forgejo_history', forge: 'codeberg.org', status: 'failed' }
+jobs.push(failedHistory)
+backend.get(`/v1/jobs/${failedHistory.id}`, (_req, res) => res.json({ data: failedHistory }))
+backend.post(`/v1/persons/${sam.id}/sync`, (req, res) => {
+  if (req.query.forge !== 'codeberg.org' || !req.get('Idempotency-Key')) return res.sendStatus(400)
+  const queued = { ...failedHistory, id: '00000000-0000-4000-8000-000000000016', status: 'queued' }
+  jobs[jobs.length - 1] = queued
+  res.status(202).json({ data: queued })
+})
 backend.get('/v1/jobs', (req, res) => {
   const personId = String(req.query.person_id ?? '')
   const status = String(req.query.status ?? '')

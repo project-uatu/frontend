@@ -13,6 +13,7 @@ export interface Config {
   allowedSubjects: Set<string>
   adminSubjects: Set<string>
   identityAdminSubjects: Set<string>
+  collectionAdminSubjects: Set<string>
   trustProxy: boolean
 }
 
@@ -60,6 +61,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   if ([...adminSubjects].some(subject => !allowedSubjects.has(subject))) {
     throw new Error('OIDC_ADMIN_SUBJECTS must be a subset of OIDC_ALLOWED_SUBJECTS')
   }
+  const collectionAdminSubjects = new Set((env.OIDC_COLLECTION_ADMIN_SUBJECTS ?? '').split(',').map(s => s.trim()).filter(Boolean))
+  if ([...collectionAdminSubjects].some(subject => !allowedSubjects.has(subject))) {
+    throw new Error('OIDC_COLLECTION_ADMIN_SUBJECTS must be a subset of OIDC_ALLOWED_SUBJECTS')
+  }
   const identityAdminSubjects = new Set((env.OIDC_IDENTITY_ADMIN_SUBJECTS ?? '').split(',').map(s => s.trim()).filter(Boolean))
   if ([...identityAdminSubjects].some(subject => !allowedSubjects.has(subject))) {
     throw new Error('OIDC_IDENTITY_ADMIN_SUBJECTS must be a subset of OIDC_ALLOWED_SUBJECTS')
@@ -82,6 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     allowedSubjects,
     adminSubjects,
     identityAdminSubjects,
+    collectionAdminSubjects,
     trustProxy: env.TRUST_PROXY === 'true',
   }
 }
