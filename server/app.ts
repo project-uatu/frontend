@@ -11,6 +11,7 @@ import type { Identity, IdentityProvider, LoginAttempt } from './oidc.ts'
 import { backendApi } from './api.ts'
 import { onboarding } from './onboarding.ts'
 import { identity } from './identity.ts'
+import { collection } from './collection.ts'
 
 declare module 'express-session' {
   interface SessionData {
@@ -121,7 +122,13 @@ export function createApp(config: Config, store: session.Store, provider: Identi
     res.redirect('/')
   })
   privateRoutes.get('/auth/session', authenticated, (req, res) => {
-    res.json({ user: { name: req.session.user?.name, canManageEmployees: Boolean(req.session.user && config.adminSubjects.has(req.session.user.subject)), canManageIdentities: Boolean(req.session.user && config.identityAdminSubjects.has(req.session.user.subject)) }, csrf: req.session.csrf })
+    const user = req.session.user
+    res.json({ user: {
+      name: user?.name,
+      canManageEmployees: Boolean(user && config.adminSubjects.has(user.subject)),
+      canManageIdentities: Boolean(user && config.identityAdminSubjects.has(user.subject)),
+      canRetryCollection: Boolean(user && config.collectionAdminSubjects.has(user.subject)),
+    }, csrf: req.session.csrf })
   })
   privateRoutes.post('/auth/logout', authenticated, async (req, res) => {
     if (req.headers.origin !== config.appUrl.origin || req.headers['x-csrf-token'] !== req.session.csrf) {
@@ -132,7 +139,7 @@ export function createApp(config: Config, store: session.Store, provider: Identi
     res.clearCookie('uatu.sid', { path: '/', httpOnly: true, sameSite: 'lax', secure: config.appUrl.protocol === 'https:' })
     res.sendStatus(204)
   })
-  privateRoutes.use('/api', authenticated, onboarding(config), identity(config), backendApi(config))
+  privateRoutes.use('/api', authenticated, onboarding(config), identity(config), collection(config), backendApi(config))
   privateRoutes.use((_req, res) => res.status(404).json({ error: { message: 'Route not found' } }))
   // Keep the full path on the router so OIDC callback and proxy routes share one session boundary.
   app.use((req, res, next) => {

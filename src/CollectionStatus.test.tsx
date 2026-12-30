@@ -48,6 +48,22 @@ it('shows organization totals, progress, people and waiting states', async () =>
   expect(requests[0].searchParams.get('limit')).toBe('25')
 })
 
+it('limits retries to collection admins and keeps the profile usable after a rejected request', async () => {
+  const failed = job({ source: 'github_history', status: 'failed', progress: undefined })
+  respond(url => url.pathname.endsWith('/retry') ? new Response(null, { status: 429 }) : response([failed]))
+  const session = { user: { name: 'Admin', canManageEmployees: true, canManageIdentities: true }, csrf: 'csrf' }
+  const { rerender } = render(<CollectionJobs personId={alex.id} session={session} />)
+  expect(await screen.findByText('Failed')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Retry collection/ })).toBeNull()
+  rerender(<CollectionJobs personId={alex.id} session={{ ...session, user: { ...session.user, canRetryCollection: true } }} />)
+  const button = screen.getByRole('button', { name: /Retry collection for Alex Rivera on github.com/ })
+  fireEvent.click(button)
+  expect(button).toBeDisabled()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests')
+  expect(button).toBeEnabled()
+  expect(requests.at(-1)?.pathname).toBe(`/api/jobs/${failed.id}/retry`)
+})
+
 it('filters a person and pages through the job list', async () => {
   respond(url => url.searchParams.has('cursor')
     ? response([job({ id: '00000000-0000-4000-8000-000000000014', status: 'succeeded', progress: undefined })])

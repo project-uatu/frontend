@@ -27,12 +27,12 @@ afterEach(async () => {
     server.closeAllConnections()
   })))
 })
-async function start(subject = 'reader', store: session.Store = new session.MemoryStore(), adminSubjects: string[] = [], identityAdminSubjects: string[] = []) {
+async function start(subject = 'reader', store: session.Store = new session.MemoryStore(), adminSubjects: string[] = [], identityAdminSubjects: string[] = [], collectionAdmins: string[] = []) {
   const provider: IdentityProvider = {
     authorizationUrl: vi.fn(async () => new URL('https://idp.example/authorize')),
     authenticate: vi.fn(async () => ({ subject, name: 'OSPO reader' })),
   }
-  const app = createApp({ ...config, adminSubjects: new Set(adminSubjects), identityAdminSubjects: new Set(identityAdminSubjects) }, store, provider)
+  const app = createApp({ ...config, adminSubjects: new Set(adminSubjects), identityAdminSubjects: new Set(identityAdminSubjects), collectionAdminSubjects: new Set(collectionAdmins) }, store, provider)
   finishApp(app)
   const server = app.listen(0, '127.0.0.1')
   servers.push(server)
@@ -336,6 +336,57 @@ describe('BFF session boundary', () => {
     const response = await originalFetch(`${base}/api/persons`, { headers: { Cookie: authenticated } })
     expect(response.status).toBe(502)
     expect(await response.text()).not.toContain('sensitive')
+  })
+})
+
+describe('collection retries', () => {
+  const realFetch = globalThis.fetch
+  const job = { id: '00000000-0000-4000-8000-000000000011', person_id: '00000000-0000-4000-8000-000000000001',
+    source: 'forgejo_history', forge: 'codeberg.org', status: 'failed' }
+  async function context(allowed = true) {
+    const { base } = await start('reader', new session.MemoryStore(), ['reader'], ['reader'], allowed ? ['reader'] : [])
+    const Cookie = await login(base)
+    const response = await realFetch(`${base}/auth/session`, { headers: { Cookie } })
+    const { csrf, user } = await response.json() as { csrf: string; user: { canRetryCollection: boolean } }
+    expect(user.canRetryCollection).toBe(allowed)
+    return (headers = {}, query = '') => realFetch(`${base}/api/jobs/${job.id}/retry${query}`, {
+      method: 'POST', headers: { Cookie, Origin: config.appUrl.origin, 'X-CSRF-Token': csrf, ...headers },
+    })
+  }
+  it('requires independent permission, origin and CSRF and rejects forge overrides', async () => {
+    const denied = await context(false)
+    const retry = await context()
+    const upstream = vi.fn()
+    vi.stubGlobal('fetch', upstream)
+    expect((await denied()).status).toBe(403)
+    expect((await retry({ Origin: 'https://example.org' })).status).toBe(403)
+    expect((await retry({ 'X-CSRF-Token': '-' })).status).toBe(403)
+    expect((await retry({}, '?forge=github.com')).status).toBe(400)
+    expect(upstream).not.toHaveBeenCalled()
+  })
+  it('looks up the failed job and binds duplicate requests to one forge sync', async () => {
+    const retry = await context()
+    const upstream = vi.fn(async (_url: URL, init: RequestInit) => init.method === 'POST'
+      ? Response.json({ data: { ...job, status: 'queued', id: job.person_id } }, { status: 202 })
+      : Response.json({ data: job }))
+    vi.stubGlobal('fetch', upstream)
+    for (let i = 0; i < 2; i++) {
+      expect((await retry()).status).toBe(202)
+      expect(upstream.mock.calls[i * 2][0].pathname).toBe(`/v1/jobs/${job.id}`)
+      const [url, init] = upstream.mock.calls[i * 2 + 1]
+      expect(url.pathname + url.search).toBe(`/v1/persons/${job.person_id}/sync?forge=codeberg.org`)
+      expect(new Headers(init.headers).get('Idempotency-Key')).toBe(`retry-history:${job.id}`)
+      expect(init.body).toBeUndefined()
+    }
+  })
+  it('never triggers history sync for running jobs or failed commits', async () => {
+    const retry = await context()
+    const upstream = vi.fn().mockResolvedValueOnce(Response.json({ data: { ...job, status: 'running' } }))
+      .mockResolvedValueOnce(Response.json({ data: { ...job, source: 'github_commits', forge: 'github.com' } }))
+    vi.stubGlobal('fetch', upstream)
+    expect((await retry()).status).toBe(409)
+    expect((await retry()).status).toBe(409)
+    expect(upstream).toHaveBeenCalledTimes(2)
   })
 })
 

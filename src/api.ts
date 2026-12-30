@@ -17,7 +17,7 @@ const source = z.object({
   to: z.optional(z.string()),
 })
 export const sessionSchema = z.object({
-  user: z.object({ name: z.string(), canManageEmployees: z._default(z.boolean(), false), canManageIdentities: z.optional(z.boolean()) }),
+  user: z.object({ name: z.string(), canManageEmployees: z._default(z.boolean(), false), canManageIdentities: z.optional(z.boolean()), canRetryCollection: z.optional(z.boolean()) }),
   csrf: z.string(),
 })
 export const peopleSchema = z.object({

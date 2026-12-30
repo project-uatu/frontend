@@ -514,6 +514,16 @@ test('collection status shows progress and refreshes active jobs', async ({ page
     }
   })
 
+  test('retries a failed history job and refreshes the row', async ({ page }) => {
+    await page.goto('/status')
+    const retry = page.getByRole('button', { name: /Retry collection for Sam Chen on codeberg.org/ })
+    const row = page.getByRole('row').filter({ has: retry })
+    await expect(row).toContainText('Failed')
+    await retry.click()
+    await expect(page.getByRole('row').filter({ hasText: 'Sam Chen' }).filter({ hasText: 'Codeberg' })).toContainText('Queued')
+    await expect(page.getByRole('button', { name: /Retry collection/ })).toHaveCount(0)
+  })
+
   test('identity administration supports claims and merges for admins', async ({ page }) => {
     const operations: { url: string; headers: Record<string, string> }[] = []
     page.on('request', request => {

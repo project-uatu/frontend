@@ -225,7 +225,7 @@ function Person({ id, session }: { id: string; session: Session }) {
         </nav>
       </>}</Result>
     </section>
-    {profileData && <><IdentityAdministration session={session} person={profileData.data} /><PersonCollection id={id} /><ProfileData id={id} /></>}
+    {profileData && <><IdentityAdministration session={session} person={profileData.data} /><PersonCollection id={id} session={session} /><ProfileData id={id} /></>}
   </>
 }
 
@@ -273,7 +273,7 @@ function Authenticated({ session, signOut }: { session: Session; signOut: () => 
     </aside>
     <main className="dashboard" key={visit} ref={main} tabIndex={-1} aria-label={pageName}>
       {error && <p role="alert">{error}</p>}
-      {path === '/' ? <Directory session={session} /> : path === '/profile' ? <AccountProfile session={session} /> : path === '/projects' ? <ProjectsDirectory /> : path === '/map' ? <OrganizationMap /> : path === '/status' ? <CollectionStatusPage /> : match ? <Person id={match[1]} session={session} /> : <NotFound />}
+      {path === '/' ? <Directory session={session} /> : path === '/profile' ? <AccountProfile session={session} /> : path === '/projects' ? <ProjectsDirectory /> : path === '/map' ? <OrganizationMap /> : path === '/status' ? <CollectionStatusPage session={session} /> : match ? <Person id={match[1]} session={session} /> : <NotFound />}
     </main>
   </>
 }

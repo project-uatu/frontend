@@ -1,6 +1,8 @@
 import type { z } from 'zod/mini'
 import { jobsSchema } from './api'
-import type { CollectionJob } from './api'
+import type { CollectionJob, Session } from './api'
+import { useState } from 'react'
+import { isHistorySource } from '../server/historySource'
 import { EmptyState, Result, Skeleton } from './Feedback'
 import { readableLabel } from './labels'
 import { usePageTitle, usePaging } from './navigation'
@@ -67,7 +69,41 @@ function CollectionTotals({ totals }: { totals: z.infer<typeof jobsSchema>['page
   </dl>
 }
 
-export function CollectionJobs({ personId, organization = false }: { personId?: string; organization?: boolean }) {
+function RetryCollection({ job, csrf, refresh }: { job: CollectionJob; csrf: string; refresh: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function retry() {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(`/api/jobs/${job.id}/retry`, {
+        method: 'POST', headers: { 'X-CSRF-Token': csrf }, redirect: 'error', signal: AbortSignal.timeout(15000),
+      })
+      if (response.status === 202) {
+        refresh()
+        return
+      }
+      if (response.status === 401 || response.status === 403) setError('Sign in with collection permissions to retry.')
+      else if (response.status === 429) setError('Too many requests. Try again in a minute.')
+      else if (response.status === 409 || response.status === 404) {
+        setError('Cannot retry this job. Check the account and any active collection.')
+        refresh()
+      } else throw new Error()
+    } catch {
+      setError('Could not confirm the retry. Check collection status or try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <div>
+    <button type="button" disabled={busy} onClick={retry} aria-label={`Retry collection for ${job.display_name || job.person_id} on ${job.forge}`}>
+      {busy ? 'Requesting…' : 'Retry collection'}
+    </button>
+    {error && <p role="alert">{error}</p>}
+  </div>
+}
+
+export function CollectionJobs({ personId, organization = false, session }: { personId?: string; organization?: boolean; session?: Session }) {
   const [cursors, setCursors] = usePaging(personId ? 'person-collection-page' : 'organization-collection-page', personId ?? 'organization')
   const params = new URLSearchParams({ limit: '25' })
   if (personId) params.set('person_id', personId)
@@ -88,7 +124,10 @@ export function CollectionJobs({ personId, organization = false }: { personId?: 
         {organization && <td><a href={`/persons/${job.person_id}`}>{job.display_name || job.person_id}</a></td>}
         <td>{sourceLabel(job)}</td>
         <td><span className={`job-state ${job.status}`}>{statusLabel(job.status)}</span></td>
-        <td>{collectionJobDescription(job)}</td>
+        <td>{collectionJobDescription(job)}
+          {session?.user.canRetryCollection && job.status === 'failed' && isHistorySource(job) &&
+            <RetryCollection job={job} csrf={session.csrf} refresh={resource.retry} />}
+        </td>
         <td className="job-updated"><time dateTime={job.updated_at}>{formatTime(job.updated_at)} UTC</time></td>
       </tr>)}</tbody>
     </table></div>}
@@ -96,20 +135,20 @@ export function CollectionJobs({ personId, organization = false }: { personId?: 
   </>}</Result>
 }
 
-export function PersonCollection({ id }: { id: string }) {
+export function PersonCollection({ id, session }: { id: string; session: Session }) {
   return <section className="panel" id="collection-status">
     <div className="section-heading"><div><p className="eyebrow">Collection</p><h2>Collection status</h2></div><a href="/status">Organization status</a></div>
     <p className="section-hint">The latest job for each source. This refreshes while collection is active. Progress describes the current scan, not the amount of data.</p>
-    <CollectionJobs personId={id} />
+    <CollectionJobs personId={id} session={session} />
   </section>
 }
 
-export function CollectionStatusPage() {
+export function CollectionStatusPage({ session }: { session: Session }) {
   usePageTitle('Collection status')
   return <section className="panel">
     <p className="eyebrow">Your organization</p><h1>Collection status</h1>
     <p className="muted">The latest collection job for each person and source. Counts are jobs, not people: one person can have a job for each source.</p>
     <p className="section-hint">Queued jobs can be waiting for a collector. This page does not show whether the collector itself is running, and the API does not expose failure reasons or repository names.</p>
-    <CollectionJobs organization />
+    <CollectionJobs organization session={session} />
   </section>
 }
