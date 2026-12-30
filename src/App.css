@@ -146,8 +146,20 @@ main:focus-visible { outline-offset: -3px; }
 .collection-totals div { padding: .75rem; border: 1px solid var(--border); border-radius: 8px; background: #fafbfe; }
 .collection-totals dt { color: var(--muted); font-size: .75rem; }
 .collection-totals dd { margin: .2rem 0 0; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.collection-jobs td { vertical-align: top; }
-.collection-jobs td:nth-child(4) { min-width: 180px; }
+.collection-jobs td { vertical-align: middle; }
+.job-details { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; min-width: 180px; }
+.job-details [role="alert"] { flex-basis: 100%; margin: 0; }
+:root .job-details .job-retry {
+  display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 28px; padding: 0 .5rem; margin-block: -3px;
+  background: transparent; border: 0; border-radius: 5px;
+  color: var(--accent); font-size: .85rem; line-height: 1.4;
+}
+:root .job-details .job-retry:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: none;
+}
+:root .job-details .job-retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:root .job-details .job-retry:disabled { color: var(--muted); cursor: progress; }
 .job-state { display: inline-block; padding: .15rem .5rem; border: 1px solid var(--border); border-radius: 5px; font-size: .7rem; font-weight: 650; white-space: nowrap; }
 .job-state.running { color: #3159a6; background: #edf3ff; border-color: #cfddfa; }
 .job-state.queued { color: #806124; background: #fff8e8; border-color: #f2e3bc; }

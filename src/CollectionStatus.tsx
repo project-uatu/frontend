@@ -49,7 +49,7 @@ function collectionJobDescription(job: CollectionJob) {
   const progress = progressLabel(job)
   if (job.status === 'running') return `Collecting${progress ? ` · ${progress}` : ''}`
   if (job.status === 'succeeded') return progress ? `Finished · ${progress}` : 'Finished'
-  if (job.status === 'failed') return 'Collection stopped; no failure reason is exposed'
+  if (job.status === 'failed') return `${job.attempts} of ${job.max_attempts} attempts used`
   if (job.status === 'canceled') return 'Collection canceled'
   if (job.next_attempt_at) {
     const when = `${formatTime(job.next_attempt_at)} UTC`
@@ -95,12 +95,15 @@ function RetryCollection({ job, csrf, refresh }: { job: CollectionJob; csrf: str
       setBusy(false)
     }
   }
-  return <div>
-    <button type="button" disabled={busy} onClick={retry} aria-label={`Retry collection for ${job.display_name || job.person_id} on ${job.forge}`}>
-      {busy ? 'Requesting…' : 'Retry collection'}
+  return <>
+    <button className="job-retry" type="button" disabled={busy} onClick={retry} aria-label={`Retry collection for ${job.display_name || job.person_id} on ${job.forge}`}>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 4v6h6M3.5 10a9 9 0 1 1 2 8" />
+      </svg>
+      {busy ? 'Retrying…' : 'Retry'}
     </button>
     {error && <p role="alert">{error}</p>}
-  </div>
+  </>
 }
 
 export function CollectionJobs({ personId, organization = false, session }: { personId?: string; organization?: boolean; session?: Session }) {
@@ -124,10 +127,10 @@ export function CollectionJobs({ personId, organization = false, session }: { pe
         {organization && <td><a href={`/persons/${job.person_id}`}>{job.display_name || job.person_id}</a></td>}
         <td>{sourceLabel(job)}</td>
         <td><span className={`job-state ${job.status}`}>{statusLabel(job.status)}</span></td>
-        <td>{collectionJobDescription(job)}
+        <td><div className="job-details"><span>{collectionJobDescription(job)}</span>
           {session?.user.canRetryCollection && job.status === 'failed' && isHistorySource(job) &&
             <RetryCollection job={job} csrf={session.csrf} refresh={resource.retry} />}
-        </td>
+        </div></td>
         <td className="job-updated"><time dateTime={job.updated_at}>{formatTime(job.updated_at)} UTC</time></td>
       </tr>)}</tbody>
     </table></div>}
