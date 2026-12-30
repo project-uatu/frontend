@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/project-uatu/frontend/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+
+### Features
+
+* add admin-only identity management ([#15](https://github.com/project-uatu/frontend/issues/15)) ([e688db4](https://github.com/project-uatu/frontend/commit/e688db40724c77f86b2f8905c1827465128639aa))
+* retry failed history collection from status and profiles ([#17](https://github.com/project-uatu/frontend/issues/17)) ([7f45c8d](https://github.com/project-uatu/frontend/commit/7f45c8d7402e1af1ceefc4d3bf5382206a23ae88))
+
 ## [0.3.0](https://github.com/project-uatu/frontend/compare/v0.2.1...v0.3.0) (2026-12-26)
 
 
